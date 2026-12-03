@@ -22,6 +22,10 @@ out/
 # Assignment text stays local: the repository is public
 docs/TASK.md
 
+# Agent working notes (todo, lessons): local, shared by all worktrees
+tasks/
+.claude/settings.local.json
+
 # Logs and OS files
 *.log
 .DS_Store
