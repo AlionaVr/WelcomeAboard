@@ -1,0 +1,28 @@
+# Build output
+target/
+build/
+out/
+*.class
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+
+# Secrets: only .env.example is committed
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Assignment text stays local: the repository is public
+docs/TASK.md
+
+# Logs and OS files
+*.log
+.DS_Store
+Thumbs.db
