@@ -4,9 +4,11 @@ Run by tracker/load.sh inside the backend container, from the sites directory, w
     ../env/bin/python load_tracker.py <site> <tasks.csv>
 `bench execute` would do the same init/connect/commit, but it only imports installed apps.
 
-Idempotent: it creates what is missing and links tasks by the plan ID at the start of their subject.
-It never deletes anything and never rewrites a task's text or status: those belong to the people
-working in the tracker. All changes commit together at the end, or none on an error.
+Idempotent: it creates what is missing and finds tasks by the plan ID at the start of their subject.
+The plan owns a task's subject, its Result and Done when paragraphs, its expected time, its parent and its
+Depends On rows (added, never removed), and a rerun brings them in line with the CSV. People own the rest:
+status, the Notes paragraph, comments and dates are never touched, and nothing is deleted.
+All changes commit together at the end, or none on an error.
 """
 
 import csv
@@ -50,18 +52,18 @@ def main(site, csv_path):
     frappe.connect()
     try:
         rows = read_rows(csv_path)
-        changes = []
+        changes, warnings = [], []
         enable_task_history(changes)
         setup_reader(changes)
         project = ensure_project(changes)
-        load_tasks(project, rows, changes)
+        load_tasks(project, rows, changes, warnings)
         frappe.db.commit()
     finally:
         frappe.destroy()
 
-    for change in changes:
-        print(change)
-    print(f"{len(rows)} plan rows, {len(changes)} changes")
+    for line in changes + [f"WARNING: {warning}" for warning in warnings]:
+        print(line)
+    print(f"{len(rows)} plan rows, {len(changes)} changes, {len(warnings)} warnings")
 
 
 def read_rows(csv_path):
@@ -138,7 +140,7 @@ def ensure_project(changes):
     return project.name
 
 
-def load_tasks(project, rows, changes):
+def load_tasks(project, rows, changes, warnings):
     tasks = existing_tasks(project)
 
     # Pass 1: create the missing tasks in plan order, unlinked: a task may depend on one created later.
@@ -158,22 +160,41 @@ def load_tasks(project, rows, changes):
         tasks[row["id"]] = task.name
         changes.append(f"{row['id']}: created as {task.name}")
 
-    # Pass 2: parent task (the plan decides the phase) and missing Depends On rows (never removed).
+    # Pass 2: bring the plan's part of every task in line with its row, now that every ID has a task.
     for row in rows:
         task = frappe.get_doc("Task", tasks[row["id"]])
-        done = []
-        parent = tasks[row["phase"]] if row["phase"] else None
-        if (task.parent_task or None) != parent:
-            task.parent_task = parent
-            done.append(f"parent {row['phase'] or 'none'}")
-        linked = {link.task for link in task.depends_on}
-        for dependency in filter(None, (item.strip() for item in row["depends_on"].split(","))):
-            if tasks[dependency] not in linked:
-                task.append("depends_on", {"task": tasks[dependency]})
-                done.append(f"depends on {dependency}")
+        done = sync_task(task, row, tasks, warnings)
         if done:
             task.save()
             changes.append(f"{row['id']}: " + ", ".join(done))
+
+
+def sync_task(task, row, tasks, warnings):
+    """Set the fields the plan owns from the row; return what changed. Status and Notes stay as people left them."""
+    done = []
+    subject = f"{row['id']} {row['subject']}"
+    if task.subject != subject:
+        task.subject = subject
+        done.append("subject")
+    if task.expected_time != HOURS.get(row["size"], 0):
+        task.expected_time = HOURS.get(row["size"], 0)
+        done.append("expected time")
+    description = plan_description(task.description or "", row)
+    if description is None:
+        warnings.append(f"{row['id']}: no Result or Done when paragraph in the description; update it by hand")
+    elif description != (task.description or ""):
+        task.description = description
+        done.append("description")
+    parent = tasks[row["phase"]] if row["phase"] else None
+    if (task.parent_task or None) != parent:
+        task.parent_task = parent
+        done.append(f"parent {row['phase'] or 'none'}")
+    linked = {link.task for link in task.depends_on}
+    for dependency in filter(None, (item.strip() for item in row["depends_on"].split(","))):
+        if tasks[dependency] not in linked:
+            task.append("depends_on", {"task": tasks[dependency]})
+            done.append(f"depends on {dependency}")
+    return done
 
 
 def existing_tasks(project):
@@ -190,19 +211,48 @@ def existing_tasks(project):
 
 
 def describe(row):
-    """Task description in the section 8 template; inline `code` from the plan is kept as code."""
-
-    def inline(text):
-        return re.sub(r"`([^`]+)`", r"<code>\1</code>", html.escape(text, quote=False))
-
+    """Task description in the section 8 template: Result, Done when, Notes. A phase has one plan paragraph."""
     if not row["phase"]:
         notes = f" {inline(row['notes'])}" if row["notes"] else ""
         return f"<p>Phase of the plan: its work items are the child tasks of this group.{notes}</p>"
     return (
-        f"<p><strong>Result:</strong> {inline(row['result'])}</p>"
-        f"<p><strong>Done when:</strong> {inline(row['done_when'])}</p>"
-        f"<p><strong>Notes:</strong> {inline(row['notes']) or '—'}</p>"
+        paragraph("Result", row["result"])
+        + paragraph("Done when", row["done_when"])
+        + paragraph("Notes", row["notes"] or "—")
     )
+
+
+def plan_description(current, row):
+    """The current description with the plan's paragraphs taken from the row, or None if one is missing.
+
+    A phase description belongs to the plan. In a work item only Result and Done when do; Notes and anything
+    else people wrote stay. Paragraphs are compared as text, because the desk editor rewrites the HTML."""
+    if not current:
+        return describe(row)
+    if not row["phase"]:
+        return current if text_of(current) == text_of(describe(row)) else describe(row)
+    for label, field in (("Result", "result"), ("Done when", "done_when")):
+        wanted = paragraph(label, row[field])
+        found = re.search(rf"<p[^>]*>\s*<strong>{label}:</strong>.*?</p>", current, re.S)
+        if not found:
+            return None
+        if text_of(found.group()) != text_of(wanted):
+            current = current[: found.start()] + wanted + current[found.end() :]
+    return current
+
+
+def paragraph(label, text):
+    return f"<p><strong>{label}:</strong> {inline(text)}</p>"
+
+
+def inline(text):
+    """Plan text as HTML; inline `code` stays code."""
+    return re.sub(r"`([^`]+)`", r"<code>\1</code>", html.escape(text, quote=False))
+
+
+def text_of(fragment):
+    """Visible text of an HTML fragment, whitespace collapsed (the editor adds &nbsp; and wrappers)."""
+    return " ".join(html.unescape(re.sub(r"<[^>]+>", "", fragment)).split())
 
 
 if __name__ == "__main__":
