@@ -1,0 +1,62 @@
+# Welcome Aboard changes to the upstream docker-compose.yml, which is kept verbatim next to this file
+# (https://github.com/activepieces/activepieces/blob/0.94.0-hotfix.1/docker-compose.yml).
+# Run through deploy/dc.sh. Local stack: published on 127.0.0.1 only.
+
+# Settings shared by app and worker. Explicit keys instead of upstream's env_file, so each container
+# gets only what it needs. Names and defaults: docs/install/reference/environment-variables.mdx at the tag.
+x-ap-env: &ap-env
+  AP_ENVIRONMENT: prod
+  AP_ENCRYPTION_KEY: ${AP_ENCRYPTION_KEY:?set in .env, see .env.example}
+  AP_JWT_SECRET: ${AP_JWT_SECRET:?set in .env, see .env.example}
+  AP_POSTGRES_HOST: postgres
+  AP_POSTGRES_PORT: "5432"
+  AP_POSTGRES_DATABASE: ${AP_POSTGRES_DATABASE}
+  AP_POSTGRES_USERNAME: ${AP_POSTGRES_USERNAME}
+  AP_POSTGRES_PASSWORD: ${AP_POSTGRES_PASSWORD:?set in .env, see .env.example}
+  AP_REDIS_HOST: redis
+  AP_REDIS_PORT: "6379"
+  # Single tenant, so no sandbox (upstream docs: "Single-tenant -> use No Sandboxing").
+  AP_EXECUTION_MODE: UNSANDBOXED
+  AP_TELEMETRY_ENABLED: "false"
+  # Bounds the synchronous WA-1 webhook; the ERPNext outbox lease must be longer (PLAN 2.10).
+  AP_WEBHOOK_TIMEOUT_SECONDS: "30"
+  # Run history covers the review window; must stay >= AP_PAUSED_FLOW_TIMEOUT_DAYS (default 30).
+  AP_EXECUTION_DATA_RETENTION_DAYS: "30"
+
+services:
+  app:
+    image: ghcr.io/activepieces/activepieces:${ACTIVEPIECES_VERSION:?}
+    # Upstream fixes container names; compose's project-scoped names avoid clashes with other stacks.
+    container_name: !reset null
+    ports: !override
+      - 127.0.0.1:${ACTIVEPIECES_PORT:-8080}:80
+    env_file: !reset []
+    environment:
+      <<: *ap-env
+      AP_FRONTEND_URL: http://localhost:${ACTIVEPIECES_PORT:-8080}
+    volumes: !override
+      - cache:/usr/src/app/cache
+
+  worker:
+    image: ghcr.io/activepieces/activepieces:${ACTIVEPIECES_VERSION:?}
+    env_file: !reset []
+    environment:
+      <<: *ap-env
+      # Upstream docs: the worker opens its socket to the app service, not to the public URL.
+      AP_FRONTEND_URL: http://app
+    # One worker runs 5 flows at once (AP_WORKER_CONCURRENCY), plenty for this load; upstream starts 5.
+    deploy:
+      replicas: 1
+    volumes: !override
+      - cache:/usr/src/app/cache
+
+  postgres:
+    container_name: !reset null
+    env_file: !reset []
+
+  redis:
+    container_name: !reset null
+
+volumes:
+  # Upstream bind-mounts ./cache into the checkout; a named volume keeps the checkout clean.
+  cache:
