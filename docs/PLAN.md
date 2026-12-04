@@ -31,6 +31,9 @@ How to read this document:
 | F8 | B. **Everything in Docker Compose**: `frappe_docker` with a custom ERPNext image that contains `welcome_aboard`; bench used inside the container; bind mount of the app source for fast iteration (verify) | 2026-12-03 | Owner |
 | F9 | A. Owner's existing domain: `erp.<domain>`, `flows.<domain>` | 2026-12-03 | Owner |
 | Host | The owner's server or a Google Cloud VM, chosen later; the provided VM is not used, and the submission says where the system runs and why | 2026-12-03 | Owner (pending choice) |
+| Local | No host for now: the whole stack runs in Docker Compose locally in WSL and is verified there, ports on `127.0.0.1` only. Host-only work (7.0, 7.3, Caddy, ufw, uptime, cron backups; T02, T03, T06, T08, T30) waits for the host, which is still needed before submission | 2026-12-04 | Owner |
+| F8b | Locally too, ERPNext runs from the custom image built from `apps.json` (F8), not from the `frappe_docker` dev container; so `welcome_aboard` is published on GitHub now | 2026-12-04 | Owner |
+| Tunnel | Telegram reaches the local Activepieces through a Cloudflare quick tunnel (`cloudflared`, no account). Its URL changes on restart; a script re-registers the webhook | 2026-12-04 | Owner |
 | Proxy | Caddy as the single reverse proxy with automatic Let's Encrypt for both names | 2026-12-03 | Technical default, owner may override |
 | Q12 | A. Separate public repository `welcome_aboard` (named like the app) for the Frappe app; `apps.json` pins a branch or tag. This repository keeps docs, deploy files, flow exports and the Java harness | 2026-12-03 | Owner |
 | Q10 | Off-site backups deferred: keep the version simple. Only local scheduled backups on the host; off-site copy and restore drill are out of scope for now | 2026-12-03 | Owner |
@@ -797,6 +800,8 @@ Tracker conventions:
 
 Critical path: T01 → T02/T03 → T06 → T04 (needs T11) → T12 → T13 → T14 → T15 → T38 (needs T09) → T17 and T19 → T20 → T21 → P5 → T29 → T32 → T33. In parallel: T05 → T09 while ERPNext is being built; T16 right after T38. Former T10 and T18 are merged (see P2 and P3), so their IDs are unused.
 
+Plan change (2026-12-04, Decision log: Local): no host yet. T04, T05, T09 and everything after them run on the local stack first; T02, T03, T06, T08 and T30 wait for the host.
+
 Estimate by the sizes above (S = 2 h, M = 4 h, L = 8 h): about 102 h for P0–P7 (98 h before the walking skeleton T38 was added on 2026-12-04, 118 h before the first cleanup). That is still more than the five days to 2026-12-08, so the P5 tasks rely on the invariants (most cases are demonstrated, not fixed) and anything that slips moves to P8.
 
 ---
@@ -808,7 +813,7 @@ Everything else is decided; see the Decision log.
 | # | Question | Why it matters | Default if no answer |
 |---|---|---|---|
 | Q3 | Until when must the system stay live (interview date)? | Host lifetime, freeze | At least two weeks after submission |
-| Q4 | Host: owner's server or Google Cloud; then public IPv4 and SSH access (7.0) | Blocks T02 | — (hard requirement) |
+| Q4 | Host: owner's server or Google Cloud; then public IPv4 and SSH access (7.0) | Blocks T02 and the submission; until then the stack runs locally (Decision log: Local) | — (hard requirement) |
 
 ---
 
