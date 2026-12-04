@@ -23,19 +23,20 @@ How to work with the user (interactive questions for decisions, detailed explana
 ## Context
 
 - The submission is links to live systems, not code. This repository keeps everything needed to reproduce and explain the system: deployment scripts, custom code, Activepieces flow exports, decision notes.
-- Target environment: the provided VM, Ubuntu 22.04 with root. ERPNext and Activepieces are not run locally (WSL has ~7 GB RAM and no Docker).
+- Target environment, for now: Docker Compose locally in WSL (Docker installed, ~7.7 GB RAM), ports on `127.0.0.1` only; "live" means this local stack until a public host exists. The host (owner's server or Google Cloud) comes before submission (PLAN Decision log: Host).
 - ERPNext is the source of truth, Activepieces is transport only. Request state must not live in Activepieces or Telegram.
 - Edge cases are half of the grade (button pressed twice, stale message, wrong person presses the button, one of the systems is down, self-approval). For every step, consider what happens if it runs twice, does not run, or is run by the wrong person.
 
 ## Workflow
 
 - **Plan first.**
-    - Use plan mode for any task with 3+ steps or an architectural choice.
-    - For the task at hand, write the steps to `tasks/todo.md` as checkboxes; check in before building; tick items as you go.
+    - Use plan mode only for an architectural choice or work that `docs/PLAN.md` does not cover.
+    - For the task at hand, write the steps to `tasks/todo.md` as checkboxes, explain them to the user, then build without waiting for approval; tick items as you go.
+    - Stop and ask only when a step departs from `docs/PLAN.md`, is outward-facing (push, public repo, server, external service, money) or hits a real fork.
     - If something goes sideways, stop and re-plan. Don't push on.
-- **The tracker tells the story.** The task tracker in ERPNext Projects is graded: reviewers read it top to bottom without the author. When a task starts, finishes, or the plan changes, tell the user which task to move to which status and what to note in it (until ERPNext is up: the task list in `docs/PLAN.md`).
+- **The tracker tells the story.** The task tracker in ERPNext Projects is graded: reviewers read it top to bottom without the author. When a task starts, finishes, or the plan changes, tell the user which task to move to which status and what to note in it (until ERPNext is up: the task list in `docs/PLAN.md`). The owner moves tasks by hand at first, to learn the tracker. Update tasks yourself through the ERPNext REST API (owner's API key from `.env`) only after the owner says so, and then list every change in your report.
 - **Walking skeleton.**
-    - Build the thinnest end-to-end path first: request in ERPNext → Telegram message → button → status back in ERPNext, live on the VM. Deepen after.
+    - Build the thinnest end-to-end path first: request in ERPNext → Telegram message → button → status back in ERPNext, running on the local stack. Deepen after.
     - Before hardening or edge cases, check that the core flow works. If it doesn't, say so.
 - **Parallel work.** Parallel threads run in their own T3 worktrees. Before planning work in parallel with another branch, read its diff (`git diff main <branch>`) and reuse what it adds; never duplicate.
 - **Reviews once per task group.** Review the diff of a finished group of tasks once at its end (`finish-task-group` skill), not after each step. The user picks findings; fix only those, in one commit. Write the rest to `tasks/todo.md`.
