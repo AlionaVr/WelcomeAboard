@@ -30,10 +30,11 @@ How to work with the user (interactive questions for decisions, detailed explana
 ## Workflow
 
 - **Plan first.**
-    - Use plan mode for any task with 3+ steps or an architectural choice.
-    - For the task at hand, write the steps to `tasks/todo.md` as checkboxes; check in before building; tick items as you go.
+    - Use plan mode only for an architectural choice or work that `docs/PLAN.md` does not cover.
+    - For the task at hand, write the steps to `tasks/todo.md` as checkboxes, explain them to the user, then build without waiting for approval; tick items as you go.
+    - Stop and ask only when a step departs from `docs/PLAN.md`, is outward-facing (push, public repo, server, external service, money) or hits a real fork.
     - If something goes sideways, stop and re-plan. Don't push on.
-- **The tracker tells the story.** The task tracker in ERPNext Projects is graded: reviewers read it top to bottom without the author. When a task starts, finishes, or the plan changes, tell the user which task to move to which status and what to note in it (until ERPNext is up: the task list in `docs/PLAN.md`).
+- **The tracker tells the story.** The task tracker in ERPNext Projects is graded: reviewers read it top to bottom without the author. When a task starts, finishes, or the plan changes, tell the user which task to move to which status and what to note in it (until ERPNext is up: the task list in `docs/PLAN.md`). The owner moves tasks by hand at first, to learn the tracker. Update tasks yourself through the ERPNext REST API (owner's API key from `.env`) only after the owner says so, and then list every change in your report.
 - **Walking skeleton.**
     - Build the thinnest end-to-end path first: request in ERPNext → Telegram message → button → status back in ERPNext, live on the VM. Deepen after.
     - Before hardening or edge cases, check that the core flow works. If it doesn't, say so.
