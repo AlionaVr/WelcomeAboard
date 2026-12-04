@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# Call flow WA-1 (ERPNext -> Telegram) the way ERPNext does (activepieces/README.md) and print the answer.
+#   deploy/activepieces/wa1-test.sh send <chat_id>               test request with Approve and Reject buttons
+#   deploy/activepieces/wa1-test.sh edit <chat_id> <message_id>  mark it decided and drop the buttons
+#   deploy/activepieces/wa1-test.sh checks <chat_id>             refusals: wrong secret, unknown op, Telegram error
+# Reads WA1_WEBHOOK_SECRET and WA1_FLOW_ID from .env. Calls Activepieces on localhost, not through the tunnel.
+set -euo pipefail
+
+# shellcheck source=../lib.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
+load_secrets
+
+usage() { die "usage: deploy/activepieces/wa1-test.sh send <chat_id> | edit <chat_id> <message_id> | checks <chat_id>"; }
+
+[[ -n ${WA1_WEBHOOK_SECRET:-} && -n ${WA1_FLOW_ID:-} ]] || die "set WA1_WEBHOOK_SECRET and WA1_FLOW_ID in $ENV_FILE"
+url="http://127.0.0.1:${ACTIVEPIECES_PORT:-8080}/api/v1/webhooks/$WA1_FLOW_ID/sync"
+request=ACR-TEST-00001
+
+# wa1 SECRET OP CHAT_ID [MESSAGE_ID]: POST one WA-1 call and print the HTTP status and the body.
+# The secret goes through a curl config on a file descriptor, so it never shows in the process list.
+wa1() {
+  local body
+  body=$(OP=$2 CHAT_ID=$3 MESSAGE_ID=${4:-} REQUEST=$request python3 - <<'PY'
+import json, os
+
+op, request = os.environ["OP"], os.environ["REQUEST"]
+text = (f"🔐 <b>Access request {request}</b> (test from wa1-test.sh)\n\n"
+        "Employee: Test Employee, QA Engineer\nServices:\n • Jira: Write\nNeeded by: 10 Dec 2026")
+telegram = {"chat_id": int(os.environ["CHAT_ID"]), "parse_mode": "HTML"}
+if os.environ["MESSAGE_ID"]:
+    telegram["message_id"] = int(os.environ["MESSAGE_ID"])
+    telegram["text"] = text + "\n\n✅ Approved by you"
+    telegram["reply_markup"] = {"inline_keyboard": []}
+else:
+    telegram["text"] = text
+    telegram["reply_markup"] = {"inline_keyboard": [[
+        {"text": "✅ Approve", "callback_data": f"wa|{request}|1|A"},
+        {"text": "❌ Reject", "callback_data": f"wa|{request}|1|R"},
+    ]]}
+print(json.dumps({"op": op, "outbox": "TEST", "telegram": telegram,
+                  "request": {"name": request, "employee": "Test Employee",
+                              "services": ["Jira: Write"], "needed_by": "2026-12-10"}}))
+PY
+  )
+  curl -sS --max-time 40 -w '\nHTTP %{http_code}\n' -H 'Content-Type: application/json' -d "$body" \
+    -K <(printf 'url = "%s"\nheader = "X-WA-Secret: %s"\n' "$url" "$1")
+}
+
+case ${1:-} in
+  send)
+    (($# == 2)) || usage
+    wa1 "$WA1_WEBHOOK_SECRET" send "$2"
+    ;;
+  edit)
+    (($# == 3)) || usage
+    wa1 "$WA1_WEBHOOK_SECRET" edit "$2" "$3"
+    ;;
+  checks)
+    (($# == 2)) || usage
+    echo "== wrong secret: expect a refusal and a failed run in the history"
+    wa1 wrong-secret send "$2"
+    echo "== unknown op: expect ok false, error_code 400"
+    wa1 "$WA1_WEBHOOK_SECRET" delete "$2"
+    echo "== chat that does not exist: expect Telegram's own error, ok false"
+    wa1 "$WA1_WEBHOOK_SECRET" send 1
+    ;;
+  *) usage ;;
+esac
