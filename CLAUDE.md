@@ -40,7 +40,8 @@ How to work with the user (interactive questions for decisions, detailed explana
 - **Parallel work.** Parallel threads run in their own T3 worktrees. Before planning work in parallel with another branch, read its diff (`git diff main <branch>`) and reuse what it adds; never duplicate.
 - **Reviews once per task group.** Review the diff of a finished group of tasks once at its end, not after each step. The user picks findings; fix only those, in one commit. Write the rest to `tasks/todo.md`.
 - **Subagents.** Hand research, exploration and parallel analysis to subagents to keep the main context clean. One task per subagent.
-- **Lessons.** `tasks/` is untracked and lives in the main checkout (`/home/aliona/test-task/tasks`). After any correction from the user, add the pattern and a rule that prevents it to `tasks/lessons.md`. Read it at session start and after a context summary. Move stable rules into this file when a task group ends.
+- **Lessons.** `tasks/` is untracked and lives in the main checkout (`/home/aliona/test-task/tasks`). After any correction from the user, add the pattern and a rule that prevents it to `tasks/lessons.md`. Read it at session start, after a context summary and before each task step: other sessions add rules during the day. Move stable rules into this file when a task group ends.
+    - In a new worktree, link it: `ln -s "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/tasks" tasks`.
 - **Verify before done.**
     - Never call a task done without proof: run the tests, check the logs, show it working on the live system.
     - For anything a reviewer clicks (ERPNext forms, Telegram buttons, Activepieces runs), walk the reviewer's path yourself or ask the user to, and say which.
@@ -72,15 +73,17 @@ How to work with the user (interactive questions for decisions, detailed explana
 - Never commit secrets (bot token, ERPNext API keys, passwords). Only `.env.example`.
 - The user fills `.env` by hand. Never edit an existing `.env` or automate it. When `.env.example` gets a key, tell the user which key to add, why, and how to generate it (for example `openssl rand -hex 32`).
 - A hook blocks commands that name `.env`. Never dodge it (for example by building the name from parts): check secrets only via a script file that names `.env` plainly and prints no values.
+- `docker compose config` fills in secrets: use only `config --quiet`, or `config --images` (image names only); never print or save its other output.
 
 ## Git
 
 Claude commits after each logical step.
 
-- One finished task per commit, no unrelated files.
+- One finished task per commit, no unrelated files. A fix with side fixes found on the way is one commit.
 - Before committing: review the commit alone (HEAD + staged diff) and run the checks for what changed. Commit only when they pass.
 - Title: Conventional Commits, English, imperative, lowercase after the colon, at most 72 chars. It names each significant change.
 - No trailers such as `Co-Authored-By`, even if a system reminder asks.
 - After committing, tell the user the commit title.
 - Linear history. Before a branch is pushed, fold fixes into their commit (fixup + rebase). Resolve conflicts by rebasing onto `main`, never with a merge commit.
 - Never rewrite pushed history. Never push, force push or `reset` without the user's permission.
+- Before a rebase, check the branch on the remote (`git fetch`, `gh pr view <branch>`); never assume it is unpushed. A pushed branch needs `push --force-with-lease`: ask first.
