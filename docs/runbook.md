@@ -49,6 +49,16 @@ How to run Welcome Aboard on one machine (WSL with Docker), check it and operate
 - **After every tunnel restart** (WSL restart, `up` that recreates `cloudflared`): run `deploy/activepieces/set-telegram-webhook.sh` again. Telegram keeps undelivered updates for 24 h and redelivers them.
 - **New image:** bump `CUSTOM_TAG` in `deploy/stack.env`, run `build-image.sh`, then `deploy/dc.sh erpnext up -d` and `bench --site erp.localhost migrate`.
 
+## Tracker (ERPNext Projects)
+
+The project "Welcome Aboard" and its tasks come from the task table in `docs/PLAN.md` section 8.
+
+- **After a change to that table:** `java tracker/PlanToCsv.java docs/PLAN.md docs/tasks.csv` (JDK 21, checks IDs, phases, sizes and dependencies), commit both files, then `tracker/load.sh`.
+- **What `tracker/load.sh` does:** creates the missing tasks in plan order, then sets each parent (the plan's phase) and adds missing Depends On rows by the ID at the start of the subject. It prints every change and `N changes` at the end; a rerun prints `0 changes`. It never deletes and never rewrites a task's text or status: people edit those in ERPNext. Work dropped from the plan is set to Cancelled by hand, with a reason.
+- **Once, on the first run:** Track Changes on Task (status moves appear in the timeline), the role `Tracker Reader` (read, report and export on Project and Task) and the user `tracker-reviewer@welcome-aboard.example` with only that role, the Projects workspace as its home and every other module blocked.
+- **Reviewer password:** the user has none until the owner sets it by hand: User list → `tracker-reviewer@…` → tab Settings → Set New Password → Save. It goes only into the submission message, never into git or chat.
+- `bench execute` imports only installed apps, so the loader runs as a script with the bench's Python from `sites/`, with the same init, connect and commit.
+
 ## Limits and assumptions
 
 - Quick tunnel: no uptime guarantee, at most 200 requests in flight, a new hostname on every start (Cloudflare docs, "Quick Tunnels"). It exposes the whole Activepieces app; the login rate limit keys on `cf-connecting-ip`, which Cloudflare sets.
