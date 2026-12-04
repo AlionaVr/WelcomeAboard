@@ -1,0 +1,29 @@
+# Welcome Aboard changes to the frappe_docker v15 recipe: compose.yaml with overrides/compose.mariadb.yaml
+# and overrides/compose.redis.yaml at the pinned tag. Run through deploy/dc.sh. Local: 127.0.0.1 only.
+
+services:
+  db:
+    environment:
+      # Upstream falls back to the password "123"; fail instead.
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:?set in .env, see .env.example}
+
+  frontend:
+    ports:
+      - 127.0.0.1:${ERPNEXT_PORT:-8000}:8080
+    environment:
+      # One site: every Host (localhost, internal calls from Activepieces) maps to it.
+      FRAPPE_SITE_NAME_HEADER: ${ERPNEXT_SITE:?}
+    networks:
+      default:
+      welcome-aboard:
+        aliases: [erpnext]
+
+  # The queue workers run the outbox and call Activepieces (PLAN 2.10).
+  queue-short:
+    networks: [default, welcome-aboard]
+  queue-long:
+    networks: [default, welcome-aboard]
+
+networks:
+  welcome-aboard:
+    external: true

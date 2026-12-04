@@ -1,0 +1,22 @@
+# Development only (PLAN 7.2 step 5). deploy/dc.sh adds this file when ERPNEXT_APP_SRC is set in .env.
+# The host clone of welcome_aboard replaces the copy in the image. The image installs apps editable
+# (pip install -e), so a Python change needs only a container restart, and the frontend serves the
+# app's public files through the absolute assets symlink into apps/. frappe_docker advises against
+# source mounts in production: the release (T33) runs without this file.
+
+x-app-src: &app-src
+  type: bind
+  source: ${ERPNEXT_APP_SRC:?}
+  target: /home/frappe/frappe-bench/apps/welcome_aboard
+
+services:
+  backend:
+    volumes: [*app-src]
+  frontend:
+    volumes: [*app-src]
+  queue-short:
+    volumes: [*app-src]
+  queue-long:
+    volumes: [*app-src]
+  scheduler:
+    volumes: [*app-src]

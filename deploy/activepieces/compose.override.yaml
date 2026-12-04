@@ -36,6 +36,11 @@ services:
       AP_FRONTEND_URL: http://localhost:${ACTIVEPIECES_PORT:-8080}
     volumes: !override
       - cache:/usr/src/app/cache
+    networks:
+      activepieces:
+      # ERPNext's queue workers call the flows at http://activepieces (WA-1).
+      welcome-aboard:
+        aliases: [activepieces]
 
   worker:
     image: ghcr.io/activepieces/activepieces:${ACTIVEPIECES_VERSION:?}
@@ -49,6 +54,8 @@ services:
       replicas: 1
     volumes: !override
       - cache:/usr/src/app/cache
+    # Flow runs call ERPNext at http://erpnext:8080 (WA-2).
+    networks: [activepieces, welcome-aboard]
 
   postgres:
     container_name: !reset null
@@ -57,6 +64,21 @@ services:
   redis:
     container_name: !reset null
 
+  # Public HTTPS entry for Telegram (Decision log: Tunnel): a Cloudflare quick tunnel, no account.
+  # It exposes the whole app, so create the admin account before the first start. The hostname
+  # changes on every start: run set-telegram-webhook.sh after each one.
+  cloudflared:
+    image: cloudflare/cloudflared:${CLOUDFLARED_VERSION:?}
+    restart: unless-stopped
+    # The metrics server also answers GET /quicktunnel with the current hostname.
+    command: tunnel --no-autoupdate --metrics 0.0.0.0:20241 --url http://app:80
+    depends_on: [app]
+    networks: [activepieces]
+
 volumes:
   # Upstream bind-mounts ./cache into the checkout; a named volume keeps the checkout clean.
   cache:
+
+networks:
+  welcome-aboard:
+    external: true

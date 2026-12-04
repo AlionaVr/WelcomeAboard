@@ -1,0 +1,54 @@
+# Runbook: local stack
+
+How to run Welcome Aboard on one machine (WSL with Docker), check it and operate it. Until a host exists, this is the only environment (Decision log: Local). Host-only steps (Caddy, DNS, firewall, cron backups) are not here yet.
+
+## What runs
+
+| Stack | Containers | Reached at |
+|---|---|---|
+| `activepieces` | `app` (UI, API, webhooks), `worker` (flow runs), `postgres`, `redis`, `cloudflared` (quick tunnel for Telegram) | http://localhost:8080; Telegram via `https://<random>.trycloudflare.com` |
+| `erpnext` | `frontend` (nginx), `backend` (gunicorn), `websocket`, `queue-short`, `queue-long`, `scheduler`, `configurator` (runs once), `db` (MariaDB), `redis-cache`, `redis-queue` | http://localhost:8000 |
+
+- Only `127.0.0.1` ports are published. The tunnel is the one public entry.
+- The stacks reach each other by name on the Docker network `welcome-aboard`: ERPNext's queue workers call `http://activepieces`, Activepieces calls `http://erpnext:8080`.
+- Pinned versions and their sources: `deploy/stack.env`. Secrets: `.env` (template `.env.example`).
+- `deploy/dc.sh <stack> <compose args>` wraps `docker compose` with the right files, project name and env files. Use it for every command below.
+
+## First start
+
+1. **Secrets.** Copy `.env.example` to `.env` in the main checkout, fill it (each key says how), `chmod 600`. In a git worktree, link it: `ln -s <main checkout>/.env .env`.
+2. **Activepieces without the tunnel.** `deploy/dc.sh activepieces up -d app worker`. Wait until `deploy/dc.sh activepieces ps` shows `app` as `healthy`.
+3. **Activepieces admin.** Open http://localhost:8080 and sign up. The first account owns the platform; later users join only by invitation. Do this before step 4: the tunnel makes the sign-up page public.
+4. **Tunnel.** `deploy/dc.sh activepieces up -d` (adds `cloudflared`). `deploy/activepieces/set-telegram-webhook.sh --info` prints the tunnel URL and checks Activepieces through it.
+5. **ERPNext image.** `deploy/erpnext/build-image.sh` (about 8 min, 4 GB). It records the app commits in image labels: `docker image inspect welcome-aboard-erpnext:<tag> --format '{{json .Config.Labels}}'`.
+6. **ERPNext.** `deploy/dc.sh erpnext up -d`, then `deploy/erpnext/create-site.sh` (about 2 min; a rerun only re-applies the settings). Open http://localhost:8000, log in as `Administrator` with `ERPNEXT_ADMIN_PASSWORD`, finish the setup wizard (company, currency, timezone).
+7. **Telegram (T09).** After flow WA-2 exists: fill `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_FLOW_ID`, run `deploy/activepieces/set-telegram-webhook.sh`. WA-2 uses the generic Webhook trigger: the Telegram piece's trigger would call `setWebhook` itself with another secret and URL.
+
+## Checks
+
+| What | Command | Expect |
+|---|---|---|
+| Containers | `deploy/dc.sh <stack> ps` | all `Up`, `app` and `worker` `healthy`; `configurator` exited 0 |
+| Activepieces | `curl -s http://127.0.0.1:8080/api/v1/health` | `{"status":"Healthy"}` |
+| ERPNext | `curl -s http://127.0.0.1:8000/api/method/ping` | `{"message":"pong"}` |
+| Apps on the site | `deploy/dc.sh erpnext exec backend bench --site erp.localhost list-apps` | frappe, erpnext, welcome_aboard |
+| Only local ports | `ss -ltn` | 8000 and 8080 on `127.0.0.1` only |
+| Tunnel and webhook | `deploy/activepieces/set-telegram-webhook.sh --info` | HTTP 200 through the tunnel; webhook URL on the current tunnel; no recent error |
+| ERPNext -> Activepieces | `deploy/dc.sh erpnext exec queue-short curl -s http://activepieces/api/v1/health` | `{"status":"Healthy"}` |
+| Activepieces -> ERPNext | `deploy/dc.sh activepieces exec worker curl -s http://erpnext:8080/api/method/ping` | `{"message":"pong"}` |
+
+## Day to day
+
+- **Logs:** `deploy/dc.sh erpnext logs -f backend` (Ctrl+C to stop following).
+- **Python change in welcome_aboard** (development mode, `ERPNEXT_APP_SRC` set): `deploy/dc.sh erpnext restart backend queue-short queue-long scheduler`. A schema change (DocType JSON) also needs `deploy/dc.sh erpnext exec backend bench --site erp.localhost migrate`. A new Python dependency or a JS bundle needs a new image.
+- **bench:** `deploy/dc.sh erpnext exec backend bench --site erp.localhost <command>` (console, execute, migrate, backup).
+- **Stop and start:** `deploy/dc.sh <stack> stop` / `start`. `down` removes the containers but keeps the data volumes; never add `-v` unless the data should go.
+- **After every tunnel restart** (WSL restart, `up` that recreates `cloudflared`): run `deploy/activepieces/set-telegram-webhook.sh` again. Telegram keeps undelivered updates for 24 h and redelivers them.
+- **New image:** bump `CUSTOM_TAG` in `deploy/stack.env`, run `build-image.sh`, then `deploy/dc.sh erpnext up -d` and `bench --site erp.localhost migrate`.
+
+## Limits and assumptions
+
+- Quick tunnel: no uptime guarantee, at most 200 requests in flight, a new hostname on every start (Cloudflare docs, "Quick Tunnels").
+- Development mode mounts the host clone over the app in the image. frappe_docker advises against source mounts in production, so the release (T33) runs without `compose.dev.yaml`.
+- Stopping the worker waits up to 705 s for running flows (upstream `stop_grace_period`).
+- The frappe_docker v15 recipe pins MariaDB 11.8, so `bench` prints "MariaDB version ... is more than 10.8 which is not yet tested with Frappe Framework". Site creation and the checks above pass with it; we keep the recipe's pin.
