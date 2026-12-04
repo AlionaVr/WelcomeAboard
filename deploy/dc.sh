@@ -38,7 +38,8 @@ case $stack in
   *) usage ;;
 esac
 
-if [[ $1 == up ]]; then ensure_shared_network; fi
+# Idempotent, and any subcommand (up, run, create) may need the network.
+ensure_shared_network
 
 file_args=()
 for file in "${files[@]}"; do

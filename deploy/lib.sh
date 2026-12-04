@@ -37,10 +37,16 @@ env_value() {
 }
 
 ensure_frappe_docker() {
-  [[ -f $FRAPPE_DOCKER_DIR/compose.yaml ]] && return
-  echo "cloning frappe_docker $FRAPPE_DOCKER_REF into $FRAPPE_DOCKER_DIR" >&2
-  git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$FRAPPE_DOCKER_REF" \
-    https://github.com/frappe/frappe_docker "$FRAPPE_DOCKER_DIR"
+  if [[ ! -f $FRAPPE_DOCKER_DIR/compose.yaml ]]; then
+    echo "cloning frappe_docker $FRAPPE_DOCKER_REF into $FRAPPE_DOCKER_DIR" >&2
+    git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$FRAPPE_DOCKER_REF" \
+      https://github.com/frappe/frappe_docker "$FRAPPE_DOCKER_DIR"
+  fi
+  # A moved tag would bring other compose files and another Containerfile.
+  local head
+  head=$(git -C "$FRAPPE_DOCKER_DIR" rev-parse HEAD)
+  [[ $head == "$FRAPPE_DOCKER_COMMIT" ]] ||
+    die "$FRAPPE_DOCKER_DIR is at $head, deploy/stack.env pins $FRAPPE_DOCKER_COMMIT"
 }
 
 ensure_shared_network() {

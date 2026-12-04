@@ -1,11 +1,9 @@
 #!/usr/bin/env bash
 # Point the Telegram bot at flow WA-2 through the current quick tunnel (Decision log: Tunnel).
-# The tunnel hostname changes whenever cloudflared starts: run this again after every start.
 #   deploy/activepieces/set-telegram-webhook.sh          setWebhook, then show the webhook state
 #   deploy/activepieces/set-telegram-webhook.sh --info   only show the tunnel and webhook state
-# Reads TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET and TELEGRAM_WEBHOOK_FLOW_ID from .env.
-# WA-2 must use the generic Webhook trigger: the Telegram piece's own trigger calls setWebhook itself,
-# with its own secret and AP_FRONTEND_URL, and drops pending updates.
+# Run it after every tunnel start (the hostname changes). Reads the TELEGRAM_* keys from .env.
+# WA-2 uses the generic Webhook trigger: the Telegram piece's trigger sets its own webhook (piece source; confirm in T09).
 set -euo pipefail
 
 # shellcheck source=../lib.sh
@@ -21,26 +19,33 @@ esac
 
 # cloudflared's image has no shell or curl; the app container has curl and shares its network.
 tunnel_host() {
-  "$DEPLOY_DIR/dc.sh" activepieces exec -T app curl -fsS --max-time 5 http://cloudflared:20241/quicktunnel |
-    python3 -c 'import json, sys; print(json.load(sys.stdin)["hostname"].removeprefix("https://"))'
+  local json
+  json=$("$DEPLOY_DIR/dc.sh" activepieces exec -T app \
+    curl -fsS --max-time 5 http://cloudflared:20241/quicktunnel 2>/dev/null) || return 1
+  python3 -c 'import json, sys; print(json.load(sys.stdin)["hostname"].removeprefix("https://"))' <<<"$json"
 }
 
-# telegram METHOD JSON: call the Bot API. The token goes through a curl config on a file descriptor,
-# so it never shows in the process list or the output.
+# telegram METHOD JSON: call the Bot API with the token in a curl config and the body on stdin, both out of ps.
 telegram() {
-  curl -sS --max-time 20 -H 'Content-Type: application/json' -d "$2" \
+  printf '%s' "$2" | curl -sS --max-time 20 -H 'Content-Type: application/json' --data-binary @- \
     -K <(printf 'url = "https://api.telegram.org/bot%s/%s"\n' "$TELEGRAM_BOT_TOKEN" "$1")
 }
 
-host=$(tunnel_host) || die "no tunnel hostname: is cloudflared running? deploy/dc.sh activepieces ps"
-echo "tunnel: https://$host"
-health=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "https://$host/api/v1/health") || health=000
-echo "Activepieces through the tunnel: HTTP $health"
+host=
+health=000
+if host=$(tunnel_host); then
+  echo "tunnel: https://$host"
+  health=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "https://$host/api/v1/health") || health=000
+  echo "Activepieces through the tunnel: HTTP $health"
+else
+  host=
+  echo "tunnel: unavailable (start it: deploy/dc.sh activepieces --profile tunnel up -d)"
+fi
 
 if [[ $mode == apply ]]; then
   [[ -n ${TELEGRAM_BOT_TOKEN:-} && -n ${TELEGRAM_WEBHOOK_SECRET:-} && -n ${TELEGRAM_WEBHOOK_FLOW_ID:-} ]] ||
     die "set TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET and TELEGRAM_WEBHOOK_FLOW_ID in $ENV_FILE"
-  [[ $health == 200 ]] || die "the tunnel does not reach Activepieces yet; retry in a minute"
+  [[ -n $host && $health == 200 ]] || die "the tunnel does not reach Activepieces yet; retry in a minute"
   # Pending updates are kept: Telegram redelivers what arrived while the tunnel was down (PLAN E10).
   body=$(WEBHOOK_URL="https://$host/api/v1/webhooks/$TELEGRAM_WEBHOOK_FLOW_ID" python3 -c 'import json, os
 print(json.dumps({"url": os.environ["WEBHOOK_URL"], "secret_token": os.environ["TELEGRAM_WEBHOOK_SECRET"],

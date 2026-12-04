@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Build our ERPNext image: Frappe plus the apps in apps.json, with the frappe_docker v15 layered
-# Containerfile (docs/02-setup/02-build-setup.md at the pinned recipe tag).
+# Build our ERPNext image (Frappe + apps.json) with the frappe_docker layered Containerfile (its docs/02-setup).
 #   deploy/erpnext/build-image.sh            build CUSTOM_IMAGE:CUSTOM_TAG from deploy/stack.env
 #   deploy/erpnext/build-image.sh --force    rebuild an existing tag
 set -euo pipefail
@@ -31,9 +30,7 @@ erpnext_ref=$(awk '$1 ~ /\/erpnext$/ {print $2}' <<<"$apps")
 [[ $erpnext_ref == "$ERPNEXT_VERSION" ]] ||
   die "apps.json names erpnext $erpnext_ref, deploy/stack.env names $ERPNEXT_VERSION"
 
-# apps.json names branches and tags, not commits: resolve them now. The commits go into image labels
-# (what is inside) and into CACHE_BUST, because BuildKit does not see the apps.json secret: without it
-# a rebuild after a new app commit would silently reuse the cached old one.
+# Commits for the labels and CACHE_BUST: BuildKit ignores the secret, so only this busts the cache on a new commit.
 labels=()
 commits=
 while read -r url ref; do
