@@ -36,6 +36,7 @@ How to read this document:
 | Tunnel | Telegram reaches the local Activepieces through a Cloudflare quick tunnel (`cloudflared`, no account). Its URL changes on restart; a script re-registers the webhook | 2026-12-04 | Owner |
 | Proxy | Caddy as the single reverse proxy with automatic Let's Encrypt for both names | 2026-12-03 | Technical default, owner may override |
 | Q12 | A. Separate public repository `welcome_aboard` (named like the app) for the Frappe app; `apps.json` pins a branch or tag. This repository keeps docs, deploy files, flow exports and the Java harness | 2026-12-03 | Owner |
+| Q12a | `apps.json` uses branch `main` of `welcome_aboard` (github.com/AlionaVr/welcome_aboard); no release tags | 2026-12-04 | Owner |
 | Q10 | Off-site backups deferred: keep the version simple. Only local scheduled backups on the host; off-site copy and restore drill are out of scope for now | 2026-12-03 | Owner |
 | Q13 | External uptime check on a free tier (UptimeRobot or similar) | 2026-12-03 | Obvious default |
 | F10 | Key-only SSH (`PasswordAuthentication no`) + fail2ban, because the host is ours (owner's server or Google Cloud) | 2026-12-03 | Obvious default after the host change |
@@ -757,7 +758,7 @@ Tracker conventions:
 | **P1** | **Infrastructure** | | | | |
 | T02 | Server baseline | Hardened host with Docker, deploy key installed (7.0) | SSH by key only, ufw 22/80/443 only, swap on, outbound checks pass | T01, host chosen | S |
 | T03 | Domain and DNS | `erp.` and `flows.` names | Both resolve to the host | T01 | S |
-| T11 | App repository skeleton | Public repo `welcome_aboard` with a minimal Frappe app (hooks, modules, pyproject), tagged (Q12) | `apps.json` can reference it by branch or tag | T01 | S |
+| T11 | App repository skeleton | Public repo `welcome_aboard` with a minimal Frappe app (hooks, modules, pyproject) on branch `main` (Q12a) | The T04 image installs the app from `apps.json` (branch `main`) | T01 | S |
 | T06 | Reverse proxy and HTTPS | Caddy with Let's Encrypt for both names; the only container with published ports (7.2) | Both URLs valid TLS, HTTP→HTTPS (upstreams may still be down) | T02, T03 | S |
 | T04 | Install ERPNext (frappe_docker, custom image) | Custom image with erpnext + welcome_aboard, site with both apps, Company set up, bind mount and `developer_mode`, no published ports (7.2) | Site answers on `erp.<domain>`; scheduler and queue containers healthy; `bench` works through `docker compose exec`; a Python change in the host clone is live after a container restart | T02, T06, T11 | M |
 | T05 | Install Activepieces | Pinned compose on the `proxy` network, upstream `ports:` removed by an override | Admin login works on `flows.<domain>`; `http://<host-ip>:8080` does not answer | T02, T06 | M |
