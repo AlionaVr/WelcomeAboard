@@ -708,7 +708,7 @@ The system "works for reviewers" when a stranger with only the submission messag
 
 | Login | System | Roles | Used for |
 |---|---|---|---|
-| `manager-a` | ERPNext | Access Manager, Access Approver, tracker read | Dashboard, all requests, tracker; receives approvals in Telegram |
+| `manager-a` | ERPNext | Access Manager, Access Approver, Tracker Reader | Dashboard, all requests, tracker; receives approvals in Telegram |
 | `employee-a` | ERPNext | Access Requester; Employee record with `reports_to` = manager-a | Creates requests; shows "sees only own, cannot approve own" |
 | `manager-b`, `employee-b` | ERPNext | Same | A second reviewer at the same time (F11) |
 | Activepieces login | Activepieces | See below | Flows and run history |
@@ -764,7 +764,7 @@ Tracker conventions:
 | T04 | Install ERPNext (frappe_docker, custom image) | Custom image with erpnext + welcome_aboard, site with both apps, Company set up, bind mount and `developer_mode`, no published ports (7.2) | Site answers on `erp.<domain>`; scheduler and queue containers healthy; `bench` works through `docker compose exec`; a Python change in the host clone is live after a container restart | T02, T06, T11 | M |
 | T05 | Install Activepieces | Pinned compose on the `proxy` network, upstream `ports:` removed by an override | Admin login works on `flows.<domain>`; `http://<host-ip>:8080` does not answer | T02, T06 | M |
 | T30 | Uptime monitoring | External checks for both URLs (7.6) | An alert arrives when a URL goes down | T06 | S |
-| T07 | Tracker setup | Project "Welcome Aboard" loaded from `docs/tasks.csv` (generated from this table) by a small idempotent `bench execute` script: it creates the tasks with the ID in the subject, then sets parent tasks and Depends On by looking the IDs up. A one-pass Data Import cannot do this: Task names are generated and the links point at tasks that do not exist yet. P0–P1 backfilled | Reviewer account can read the project; every task has its parent and dependencies | T04 | S |
+| T07 | Tracker setup | Project "Welcome Aboard" loaded from `docs/tasks.csv` (generated from this table) by a small idempotent script run with the bench's Python inside `backend` (`tracker/load.sh`; `bench execute` imports only installed apps): it creates the tasks with the ID in the subject, then sets parent tasks and Depends On by looking the IDs up. A one-pass Data Import cannot do this: Task names are generated and the links point at tasks that do not exist yet. P0–P1 backfilled | Reviewer account can read the project; every task has its parent and dependencies | T04 | S |
 | T08 | Local backups | Host cron: daily ERPNext backup and nightly Activepieces `pg_dump`, 7-day rotation (7.5) | Fresh files appear on schedule and old ones rotate | T04, T05 | S |
 | **P2** | **Telegram transport** | | | | |
 | T09 | Activepieces flows v1 | WA-1 complete (send/edit, raw Telegram result, header auth); WA-2 skeleton (auth, router, `answerCallbackQuery`, `/start` and help branches); bot webhook set. Former T18 merged here | Appendix A items for Activepieces and Telegram confirmed or replaced (result in the Decision log); a test message with buttons is sent and a press reaches WA-2 | T05 | M |
@@ -793,7 +793,7 @@ Tracker conventions:
 | **P6** | **Visibility** | | | | |
 | T29 | Manager dashboard | Workspace, number cards, charts (core rows of section 5) | The manager account sees all core metrics with demo data | T21 | M |
 | **P7** | **Submission** | | | | |
-| T32 | Demo data and reviewer accounts | Seed script (T14) re-run for demo sets A and B, read-only tracker access; README and review script with links and "connect Telegram first" | A fresh person follows the README and completes the review script | T29 | S |
+| T32 | Demo data and reviewer accounts | Seed script (T14) re-run for demo sets A and B, role Tracker Reader for the managers (read-only tracker, T07); README and review script with links and "connect Telegram first" | A fresh person follows the README and completes the review script | T29 | S |
 | T33 | Release, rehearsal and freeze | Final image rebuild without the bind mount; fixtures load on a clean site; full review script after one reboot; interview notes ("what breaks first") | Every review step passes twice; tracker statuses up to date | T32, T30, T08 | M |
 | **P8** | **Stretch (only if time remains after T33)** | | | | |
 | T31 | Java E2E harness (F7) | `java/e2e` suite for E1–E7, E14–E17, E20–E21, E31; dedicated `e2e-*` users excluded from the dashboard | `mvn test` against live passes; report saved in the task | T33 | L |
@@ -848,6 +848,14 @@ Read in the `version-15` source on 2026-12-04, to confirm on the pinned version 
 - Dashboard Chart Group By limitations on child tables (T37, stretch).
 - Frappe's built-in System Health Report on the pinned version (T37, stretch).
 
+Confirmed in the image (ERPNext v15.128.0, Frappe v15.130.0) on 2026-12-04 (T07):
+
+- `bench execute` imports only installed apps (`frappe.get_attr` raises AppNotInstalledError), so the tracker loader runs with the bench's Python instead.
+- A child Task adds itself to its parent's Depends On, so a phase closes only after its children.
+- Completed needs every Depends On task Completed or Cancelled and asks for Completed On.
+- Task has no Track Changes by default; T07 turns it on so status moves show in the timeline.
+- A read-only user still sees every module's workspace unless its other modules are blocked.
+
 frappe_docker (T04):
 
 - Custom image build with `apps.json` pointing at our app repository; build time and peak RAM on the chosen host.
@@ -875,12 +883,13 @@ Telegram (T09):
 
 ## Appendix B. Repository layout
 
-The Frappe app lives in its own repository `welcome_aboard` (Q12), referenced from `deploy/erpnext/apps.json` by branch or tag. This repository:
+The Frappe app lives in its own repository `welcome_aboard` (Q12), referenced from `deploy/erpnext/apps.json` by branch `main` (Q12a). This repository:
 
 ```
-docs/            PLAN.md, runbook.md, review-script.md
+docs/            PLAN.md, runbook.md, review-script.md, tasks.csv (generated from section 8)
 deploy/          host-bootstrap.sh, erpnext/ (compose, apps.json), activepieces/ (compose), caddy/Caddyfile, backup/
 activepieces/    flows/*.json (exported flows, no secrets)
+tracker/         PlanToCsv.java (section 8 table -> docs/tasks.csv, JDK 21 single file), load_tracker.py + load.sh (idempotent loader, T07)
 java/            e2e/ (stretch, T31)
 .env.example
 ```
