@@ -38,7 +38,7 @@ How to work with the user (interactive questions for decisions, detailed explana
     - Build the thinnest end-to-end path first: request in ERPNext → Telegram message → button → status back in ERPNext, live on the VM. Deepen after.
     - Before hardening or edge cases, check that the core flow works. If it doesn't, say so.
 - **Parallel work.** Parallel threads run in their own T3 worktrees. Before planning work in parallel with another branch, read its diff (`git diff main <branch>`) and reuse what it adds; never duplicate.
-- **Reviews once per task group.** Review the diff of a finished group of tasks once at its end, not after each step. The user picks findings; fix only those, in one commit. Write the rest to `tasks/todo.md`.
+- **Reviews once per task group.** Review the diff of a finished group of tasks once at its end (`finish-task-group` skill), not after each step. The user picks findings; fix only those, in one commit. Write the rest to `tasks/todo.md`.
 - **Subagents.** Hand research, exploration and parallel analysis to subagents to keep the main context clean. One task per subagent.
 - **Lessons.** `tasks/` is untracked and lives in the main checkout (`/home/aliona/test-task/tasks`). After any correction from the user, add the pattern and a rule that prevents it to `tasks/lessons.md`. Read it at session start, after a context summary and before each task step: other sessions add rules during the day. Move stable rules into this file when a task group ends.
     - In a new worktree, link it: `ln -s "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/tasks" tasks`.
