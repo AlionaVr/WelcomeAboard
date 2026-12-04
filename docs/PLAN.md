@@ -29,6 +29,7 @@ How to read this document:
 | Q11 | Everything in English: bot, ERPNext UI, tracker | 2026-12-03 | Owner |
 | Q3 | Submission deadline **2026-12-08**. The full plan is about 118 h by the sizes in section 8, so scope is cut: delegation (T36), analytics report and health job (T37) move to stretch. After the plan cleanup the core is about 98 h | 2026-12-03 | Owner |
 | F8 | B. **Everything in Docker Compose**: `frappe_docker` with a custom ERPNext image that contains `welcome_aboard`; bench used inside the container; bind mount of the app source for fast iteration (verify) | 2026-12-03 | Owner |
+| F8a | ERPNext/Frappe v15 pinned (ERPNext v15.128.0, Frappe v15.130.0, frappe_docker v.4.4.0+f15) instead of the latest major v16: the brief, the app and the verified assumptions target v15; stability over novelty before the deadline | 2026-12-04 | Owner |
 | F9 | A. Owner's existing domain: `erp.<domain>`, `flows.<domain>` | 2026-12-03 | Owner |
 | Host | The owner's server or a Google Cloud VM, chosen later; the provided VM is not used, and the submission says where the system runs and why | 2026-12-03 | Owner (pending choice) |
 | Local | No host for now: the whole stack runs in Docker Compose locally in WSL and is verified there, ports on `127.0.0.1` only. Host-only work (7.0, 7.3, Caddy, ufw, uptime, cron backups; T02, T03, T06, T08, T30) waits for the host, which is still needed before submission | 2026-12-04 | Owner |
