@@ -1,11 +1,11 @@
 # Welcome Aboard: Project Plan
 
-Status: **decisions taken 2026-12-03** (see Decision log); still open: host choice (owner's server or Google Cloud). Nothing here is built yet.
+Status: **decisions taken 2026-12-03** (see Decision log); still open: host choice (owner's server or Google Cloud). Nothing here is built yet. **Revised 2026-12-04** after a plan review: permission model (2.4), save and cancel hooks (2.10), inbound locate (2.10, 3.5), outbox claims and re-linking (2.10, 3.5), private-chat linking (E37), WA-2 failure branch (3.3), approver-only buttons (3.5), walking skeleton task T38.
 
 How to read this document:
 
 - **[Fork Fn]** sections keep the options and the reasoning. The outcome of every fork and question is recorded once, in the **Decision log** below; tracker task T01 links to it.
-- **(verify)** marks an assumption about ERPNext, Activepieces or Telegram that must be confirmed before code depends on it. The full list is in Appendix A.
+- **(verify)** marks an assumption about ERPNext, Activepieces or Telegram that must be confirmed before code depends on it. **(v15 source)** marks Frappe/ERPNext behaviour read in the `version-15` source, still to be confirmed on the pinned version. The full list is in Appendix A.
 - Product name in all user-facing places: **Welcome Aboard**. Technical identifiers: `welcome_aboard` (Frappe app), `WA` (prefixes).
 
 ### Decision log
@@ -115,7 +115,7 @@ flowchart LR
 | D5 | Response | ERPNext → AP | result `code` (3.4) and toast text | — |
 | D6 | Same flow | AP → Telegram | `answerCallbackQuery` (toast). The message itself is edited by ERPNext through the outbox (D7) | Bot token |
 | D7 | Any change of state or round (decision from any channel, cancel, expire, reassign, resubmit) | ERPNext → AP (WA-1) | `op=edit` for every sent message of the request, rendered from the current state when delivered (`sync_messages` and the delivery worker, 2.10) | Shared secret |
-| D8 | User presses Start via deep link | Telegram → AP → ERPNext | `/start <token>`, Telegram user id, chat id, username | As D3/D4 |
+| D8 | User presses Start via deep link | Telegram → AP → ERPNext | `/start <token>`, Telegram user id, chat id, chat type, username | As D3/D4 |
 | D9 | Approver replies to a rejected message with a reason (Q7) | Telegram → AP (WA-2) → ERPNext | chat id, replied message id, Telegram user id, text | As D3/D4 |
 
 Data minimization: Telegram is an external service, so messages contain name, designation, services and deadline only. No emails, phones or free-form HR data. Activepieces keeps run logs with payloads; retention is limited by configuration (`AP_EXECUTION_DATA_RETENTION_DAYS`, verify).
@@ -260,11 +260,11 @@ Submittable means everything else locks after submit. "Change the request after 
 
 **Access Request Item**: `service` (Link Access Service), `access_level` (Select: Read / Write / Admin), `comment` (Data).
 
-**Telegram Link**: `user` (Link User, unique), `telegram_user_id` (Data, unique), `chat_id`, `username`. Re-linking overwrites the user's row; a Telegram id already linked to another user is refused. Link tokens are not stored in the database: a `frappe.cache` key with a 15-minute TTL, deleted when used (one-time). A bot blocked by the user is a delivery error (outbox `error_code` 403), not a link state.
+**Telegram Link**: `user` (Link User, unique), `telegram_user_id` (Data, unique), `chat_id`, `username`. Linked only from a private chat, so `chat_id` equals `telegram_user_id` (2.7). Re-linking overwrites the user's row; a Telegram id already linked to another user is refused. Link tokens are not stored in the database: a `frappe.cache` key with a 15-minute TTL, deleted when used (one-time). A bot blocked by the user is a delivery error (outbox `error_code` 403), not a link state.
 
 **Access Request Notification** (outbox), one row per Telegram message: `access_request`, `round`, `approver` (Link User: the recipient, so a Notification can address them), `chat_id`, `message_id`, `reply_to`, `status` (Waiting for Link / Queued / Sending / Sent / Failed / Dropped), `resync` (Check: the state changed while the row was Sending), `attempts`, `next_attempt_at` (next retry, or the end of the lease while Sending), `error_code`, `last_error`, `rendered_hash` (hash of what Telegram shows now).
 
-Rows store no text: it is rendered from the current state when the row is delivered (2.10). A row without `message_id` is delivered as a send, a row with one as an edit, so a message never has two pending operations. Dropped means the send is no longer needed: the round changed or the request left Pending before delivery. A reminder is one more row with `reply_to`.
+Rows store no text: it is rendered from the current state when the row is delivered (2.10). A row without `message_id` is delivered as a send, a row with one as an edit, so a message never has two pending operations. A row's `chat_id` never changes once it has a `message_id`: Telegram counts message ids per chat. Dropped means the message is no longer needed: the round changed or the request left Pending before delivery, or the approver re-linked to another Telegram account (3.5). A reminder is one more row with `reply_to`.
 
 ### 2.3 Statuses and workflow
 
@@ -285,7 +285,7 @@ Standard **Workflow** on Access Request. Emails from Workflow Actions are turned
 | Approve | Pending Approval → Approved | Access Approver | **Allow Self Approval = off**; everything else is checked by `validate_transition` (2.10) |
 | Reject | Pending Approval → Rejected | Access Approver | Same as Approve |
 | Cancel | Pending Approval or Expired → Cancelled | Access Requester, Access Admin | `validate_transition`: a requester cancels only their own requests. From Expired it opens the way to Amend with a new `needed_by` |
-| Expire | Pending Approval → Expired | System (scheduler) | Not shown to humans |
+| Expire | Pending Approval → Expired | WA System: a role no user holds; the expiry job runs as Administrator, who has every role (v15 source) | Not shown to humans, Access Admin included. `validate_transition` refuses it unless `expires_at` has passed |
 | Resubmit | Expired → Pending Approval | Access Requester, Access Admin | Refused by `validate_transition` when `needed_by` has passed. `start_round`: approver resolved again, new round and `expires_at` (Q8b) |
 | Reassign (admin action, not a state change) | Pending Approval | Access Admin | `start_round` with the chosen approver |
 
@@ -311,12 +311,15 @@ Why these states: they are exactly the outcomes a manager needs to count on the 
 | Role | Who | Access Request | Other |
 |---|---|---|---|
 | **Access Requester** | Employees and managers who file requests | Create; read, write, submit, cancel, amend **If Owner** | Read Access Service, Employee (limited) |
-| **Access Approver** | Approvers | Read and decide only requests where they are `approver` (permission hooks, below); write `decision_comment` (permlevel 2, 2.2) | Own Telegram Link (read) |
+| **Access Approver** | Approvers | Role-level read and write, narrowed by the permission hooks (below) to requests they filed or must decide; write `decision_comment` (permlevel 2, 2.2) | Own Telegram Link (read) |
 | **Access Manager** | Dashboard viewers | Read all, reports, workspace; no decisions | Read Telegram Link, Notification log |
 | **Access Admin** | Process owner (System Manager on the demo) | Everything incl. reassign, settings, services catalogue | |
-| **WA Integration** | API user `activepieces@…` used only by Activepieces | No desk access; may call only `decide_access_request` and `link_telegram` (checked in code) | — |
+| **WA Integration** | API user `activepieces@…` used only by Activepieces | No desk access; may call only `decide_access_request`, `add_decision_reason` and `link_telegram` (checked in code) | — |
+| **WA System** | No user; only Administrator holds it, as it holds every role | Expire transition only (2.3) | — |
 
-Approver visibility: `permission_query_conditions` and `has_permission` hooks in the app grant read and write when `approver` is the current user. An Assignment Rule is not used: it does not move an open assignment when `approver` changes on Reassign (verify), and the share it creates would leave the old approver with access. The approver's ToDo ("Awaiting My Decision") is added and removed by `start_round` through Frappe's standard assign-to API and closed when the request leaves Pending (2.10).
+Approver visibility. Frappe's `has_permission` hook can only deny, never grant, and `permission_query_conditions` applies to every user whatever their other roles, Administrator included (v15 source). So the rights come from roles and the hooks only narrow them, depending on the user's roles: no condition for Access Manager and Access Admin; `owner = user OR approver = user` for everyone else. A DocShare grants read even when the hook denies (v15 source), so the app never creates shares (`sync_todo`, 2.10). `manager-a` (Access Manager + Access Approver) therefore sees all requests, and an approver without Access Manager sees only the requests they filed or must decide. An Assignment Rule is not used: it does not move an open assignment when `approver` changes on Reassign (verify), and the share it creates would leave the old approver with access. The approver's ToDo ("Awaiting My Decision") is added and removed through Frappe's standard assign-to API after the request is written, and closed when the request leaves Pending (2.10).
+
+Employee user permissions. ERPNext's Employee has `create_user_permission` on by default: saving an Employee with a `user_id` adds User Permissions that limit the user to links to their own Employee and Company, in every DocType (v15 source). Access Request links Employee, so `manager-a` would see only requests about themselves. The seed script (T14) creates Employees with `create_user_permission = 0` and deletes such User Permissions where they already exist.
 
 Field permlevels: see 2.2.
 
@@ -339,8 +342,8 @@ Field permlevels: see 2.2.
 The rule is defined here once; other sections refer to it.
 
 1. **Assignment time.** `assign_approver` (2.5) never picks the owner or the beneficiary, including through a delegation. The requester cannot choose the approver.
-2. **Standard flag.** Approve and Reject have **Allow Self Approval** off, so the desk hides the buttons from the document owner.
-3. **Action time, one function.** `validate_transition(doc, user)` in Frappe's `before_transition` workflow hook (2.10). For Approve and Reject the user must be the current `approver`, must not be the owner or the beneficiary, and the employee and services must still be active. The same function holds the rules of the other transitions (2.3) and runs for every channel: desk, Telegram (the decide API applies the workflow as the mapped user) and the scheduler.
+2. **Standard flag.** Approve and Reject have **Allow Self Approval** off (it defaults to on), so `apply_workflow` refuses them for the document owner (v15 source); whether the desk also hides the buttons is checked in T15.
+3. **Action time, one function.** `validate_transition(doc, user)` runs on every save that changes `workflow_state` (2.10). For Approve and Reject the user must be the current `approver`, must not be the owner or the beneficiary, and the employee and services must still be active. The same function holds the rules of the other transitions (2.3) and runs for every channel: desk, REST API, Telegram (the decide API applies the workflow as the mapped user) and the scheduler.
 4. **Identity.** One Telegram account ↔ one ERPNext user (unique `telegram_user_id`). A requester cannot link their Telegram to the approver account without logging in as the approver.
 
 ### 2.7 Linking an ERPNext user to Telegram
@@ -353,7 +356,7 @@ The rule is defined here once; other sections refer to it.
 | B. Admin types the Telegram user id into the user's profile | Trivial | Error-prone, spoofable by whoever edits, bot still needs the user to press Start first |
 | C. Telegram Login Widget embedded in ERPNext | Polished | Needs domain set in BotFather, custom JS page in Frappe; most work |
 
-**Decision (2026-12-03): A.** The bot reply after linking names the ERPNext user, and `track_changes` on Telegram Link records the change. Re-linking replaces the user's previous Telegram account. `/start` without a token answers with instructions and the ERPNext URL. A bot blocked by the approver shows up as a failed delivery (403), see E12.
+**Decision (2026-12-03): A.** The bot reply after linking names the ERPNext user, and `track_changes` on Telegram Link records the change. Re-linking replaces the user's previous Telegram account. A token is accepted only from a private chat (`chat.type = private`), so approval messages never go to a group. `/start <token>` sent in a group invalidates the token, because the whole group has seen it, and the bot asks to connect again from a private chat (E37). `/start` without a token answers with instructions and the ERPNext URL. A bot blocked by the approver shows up as a failed delivery (403), see E12.
 
 ### 2.8 History
 
@@ -369,7 +372,7 @@ Two standard **Notification** fixtures, channel System Notification (the bell), 
 1. To the document owner when `workflow_state` becomes Approved, Rejected or Expired (Q14).
 2. On Access Request Notification, to Access Admin and to the row's `approver`, when `status` becomes Failed or Waiting for Link, including rows created in that status (event Save with a condition on the status change, verify in T17) (E9, E12, E13).
 
-No email server and no Telegram for requesters. The approver's ToDo comes from `start_round` (2.4).
+No email server and no Telegram for requesters. The approver's ToDo comes from `sync_todo` (2.10).
 
 ### 2.10 Core mechanisms: one owner per rule
 
@@ -377,14 +380,15 @@ Most edge cases in section 4 are closed by these mechanisms in the app, not by p
 
 | Mechanism | Owns | Called from |
 |---|---|---|
-| `validate_transition(doc, user)` | Checks only, writes nothing: who may take a transition (2.6 p.3), active employee and services, Resubmit only while `needed_by` has not passed | Frappe's `before_transition` workflow hook (verify), so desk, Telegram and scheduler alike |
-| `apply_state_change(doc)` | Every write a transition causes, derived from the old and new `workflow_state`: Submit and Resubmit → `start_round`; Approve and Reject → `decided_by` (acting user), `decided_at`, `decision_channel`, `decision_hours`; leaving Pending → close the approver's ToDo; submitting an amendment → also `request_sync` for the original. Guards `decision_comment` (2.2). Ends with `request_sync` | `before_submit` and `before_update_after_submit`: inside the same save, after Frappe's permlevel reset, so `track_changes` records the values |
-| `start_round(doc, approver=None)` | The only writer of `approver` and `approver_name` (through `assign_approver`, 2.5), `notification_round`, `submitted_at` (`first_submitted_at` on the first call) and `expires_at`; moves the ToDo to the new approver with Frappe's assign-to API; writes one history comment | `apply_state_change`, admin Reassign, delegation (stretch) |
-| `transition(name, action, user, channel, check)` | Lock and fresh read with `frappe.get_doc(..., for_update=True)`, then the caller's `check(doc)`, then `apply_workflow` as `user` with the channel in `frappe.flags`. A workflow refusal comes back as `not_allowed`, never as HTTP 500 | Decide API, expiry job. The desk relies on Frappe's standard modified-timestamp check |
+| `validate_transition(doc, user)` | Checks only, writes nothing: who may take a transition (2.6 p.3), active employee and services, Resubmit only while `needed_by` has not passed, Expire only after `expires_at` | The controller: in `before_submit` on every submit (`doc._action == "submit"`), and in `validate`, `before_update_after_submit` and `before_cancel` whenever `workflow_state` differs from `get_doc_before_save()`. Frappe v15 has no workflow transition hook, and on a plain REST save its `validate_workflow` only checks role and condition between the two states, without self-approval; on cancel it does not run at all (v15 source) |
+| `apply_state_change(doc)` | Every field write a transition causes, derived from the old and new `workflow_state`: Submit and Resubmit → `start_round`; Approve and Reject → `decided_by` (acting user), `decided_at`, `decision_channel`, `decision_hours`; submitting an amendment → also `request_sync` for the original. Submit is recognised by `doc._action == "submit"`, not by the state value: on a submit outside `apply_workflow` (`frappe.client.submit`) Frappe sets the first submitted state only after `before_submit` (v15 source). Guards `decision_comment` (2.2). Ends with `request_sync` | `before_submit`, `before_update_after_submit` and `before_cancel`. Cancel moves docstatus 1 → 2, so `apply_workflow` calls `doc.cancel()` and only the cancel hooks run (v15 source). Inside the same save, after Frappe's permlevel reset, so `track_changes` records the values |
+| `start_round(doc, approver=None)` | The only writer of `approver` and `approver_name` (through `assign_approver`, 2.5), `notification_round`, `submitted_at` (`first_submitted_at` on the first call) and `expires_at`; writes one history comment | `apply_state_change`, admin Reassign, delegation (stretch) |
+| `sync_todo(doc)` | The approver's ToDo, derived from the saved state: while Pending, the current approver has an open assignment and nobody else does; after Pending, all are closed. Runs after the row is written, so Frappe's assign-to API sees the new `approver` and does not share the document with them (it reads the stored row, shares when the assignee has no access, and never removes the share, v15 source) | `on_submit`, `on_update_after_submit`, `on_cancel` |
+| `transition(name, action, user, channel, check)` | Lock and fresh read with `frappe.get_doc(..., for_update=True)`, then the caller's `check(doc)`, then `apply_workflow` as `user` with the channel in `frappe.flags`, inside a savepoint (`frappe.db.savepoint`, verify). A workflow refusal rolls back to the savepoint, so none of the refused save's writes are committed, and comes back as `not_allowed`, never as HTTP 500; the refusal is logged after the rollback | Decide API, expiry job. The desk relies on Frappe's standard modified-timestamp check |
 | `request_sync(request)` | Registers `sync_messages` for the request once per transaction (`frappe.db.before_commit`, verify), so it runs once, at the end of the transaction, after all changes | `apply_state_change`, Reassign, `link_telegram`, the decide API |
-| `sync_messages(request)` | Decides which Telegram messages should exist; renders nothing. Every row with a `message_id` goes back to Queued for a re-render (a row that is Sending gets `resync`). If the request is Pending and the current round has no live row (Waiting for Link, Queued, Sending, Sent) for the approver's current chat, it adds one, as Waiting for Link when the approver is not linked. Once the request is no longer Pending, rows never sent become Dropped | `request_sync` |
-| Delivery worker | Claims due rows with `SELECT … FOR UPDATE SKIP LOCKED`: status Sending, `next_attempt_at` = now + a lease longer than the Activepieces webhook timeout, committed before the HTTP call. Then it renders the current state, drops a send whose round is no longer current or whose request is no longer Pending, skips an edit whose `rendered_hash` is unchanged, calls WA-1 (send without `message_id`, edit with it) and records the result (3.2). A `resync` set during the call puts the row back to Queued | After-commit job for new work; a scheduler pass every minute for due rows and expired leases. The RQ job timeout is longer than the lease |
-| Inbound pipeline | `resolve_presser` (Telegram id → user, else `not_linked`) → inside `transition`'s lock: `locate` (by callback data, or by chat id + message id for a reply), `authorize` (the current approver, or the user the pressed message was sent to; else `not_allowed`), then the round and state check (`outdated`) → act. A refusal is logged as an Info comment | `decide_access_request` (action: decide), `add_decision_reason` (action: reason; same lock; authorized is `decided_by` of a Rejected request) |
+| `sync_messages(request)` | Decides which Telegram messages should exist; renders nothing. Every row with a `message_id`, except Dropped ones, goes back to Queued for a re-render. A row that is Sending gets `resync` instead, with or without a `message_id`: a first send may be in flight, so a Sending row is never Dropped. If the request is Pending and the current round has no live row (Waiting for Link, Queued, Sending, Sent) for the approver's current chat, it adds one, as Waiting for Link when the approver is not linked. Once the request is no longer Pending, rows that never got a `message_id` and are not Sending become Dropped | `request_sync` |
+| Delivery worker | Works one row at a time: claims the next due row in its own short transaction (`SELECT … FOR UPDATE SKIP LOCKED LIMIT 1`; status Sending, `next_attempt_at` = now + lease) and commits before the HTTP call. Each call has an HTTP client timeout longer than the Activepieces webhook timeout and shorter than the lease, so a lease never expires while its call can still run. Then it renders the current state, drops a send whose round is no longer current or whose request is no longer Pending, skips an edit whose `rendered_hash` is unchanged and calls WA-1 (send without `message_id`, edit with it). After the call it re-reads the row under lock, stores the `message_id` and the result (3.2), and puts a row with `resync` back to Queued, now as an edit of the current state | After-commit job for new work; a scheduler pass every minute for due rows and expired leases |
+| Inbound pipeline | `resolve_presser` (Telegram id → user, else `not_linked`) → inside `transition`'s lock: `locate` (a press by its message: the outbox row with that chat id and message id names the request, and callback data supplies only round and action; a request name in the data that differs from the row's is `not_allowed`. A message without a row, an orphan (E15), is located by the callback data. A reply is located by chat id + message id), `authorize` (the current approver, or the user the located row was sent to; for an orphan only the current approver in their linked chat; else `not_allowed`), then the round and state check (`outdated`) → act. A refusal is logged as an Info comment | `decide_access_request` (action: decide), `add_decision_reason` (action: reason; same lock; authorized is `decided_by` of a Rejected request) |
 
 The decide API records a pressed message that has no outbox row (an orphan duplicate whose `message_id` was never learned, E15) only when the presser is the current approver and the chat is their linked chat; `sync_messages` keeps it up to date from then on. After `outdated`, only an authorized presser's message is re-rendered.
 
@@ -413,8 +417,8 @@ The flow has no business branches. ERPNext classifies the result: "message is no
 1. Trigger: Webhook (async: Telegram gets 200 immediately, so it does not redeliver). Header authentication on `X-Telegram-Bot-Api-Secret-Token`, built in or as a check step, as in WA-1.
 2. Router:
    - `callback_query` with `wa|…` data → `decide_access_request` → `answerCallbackQuery(toast, show_alert)`. Failures of `answerCallbackQuery` ("query is too old") are ignored. The message itself is updated by ERPNext through the outbox (2.10).
-   - ERPNext call fails (timeout, 5xx, connection refused) → `answerCallbackQuery("Welcome Aboard is temporarily unavailable. Nothing was changed, please press again in a minute.", show_alert=true)`. Buttons stay. Then a short alert with the HTTP status goes to the admin's Telegram chat (`ADMIN_CHAT_ID` flow variable), so a down ERPNext (E7) or a revoked API key (E22) does not go unnoticed.
-   - `message` with `/start <token>` → `link_telegram` → reply with the result.
+   - ERPNext call fails: timeout, connection refused, any non-2xx status (5xx; 401/403 for a revoked key, E22; 417 for an uncaught validation error), or a 2xx body without a known `code` → `answerCallbackQuery("Welcome Aboard is temporarily unavailable. Nothing was changed, please press again in a minute.", show_alert=true)`. Buttons stay. Then a short alert with the HTTP status goes to the admin's Telegram chat (`ADMIN_CHAT_ID` flow variable), so a down ERPNext (E7) or a revoked API key (E22) does not go unnoticed.
+   - `message` with `/start <token>` → `link_telegram` (with `chat.type`) → reply with the result. ERPNext call failures take the same branch as above, with a reply instead of a toast.
    - `message` that is a **reply to a bot message** (`reply_to_message.message_id` present) → `add_decision_reason(chat_id, message_id, telegram_user_id, text)` → reply "Reason saved" or the refusal text (Q7, E31, E32).
    - `/start` without token, `/help`, anything else → static help text with the ERPNext link.
 3. Telegram already got 200 from the async trigger, so a run's result never causes redelivery. Business outcomes end green; the unavailable branch ends the run as failed after the toast and the alert, so it also stands out in run history.
@@ -464,7 +468,7 @@ Result codes and toasts (`answerCallbackQuery`):
 |---|---|---|---|
 | `done` | Transition applied | "Approved ✅" / "Rejected ❌" | no |
 | `outdated` | Authorized presser (3.5), and the callback round ≠ current round or the action is no longer open (double press, already decided, cancelled, expired, reassigned) | The current status line, e.g. "Already rejected by Maria Ivanova · 14:02" | no if the presser made that decision, otherwise yes |
-| `not_allowed` | The presser is neither the current approver nor the user the pressed message was sent to, or the workflow refused (own request, inactive employee or service). Reveals nothing about the request | "You cannot decide on this request" | yes |
+| `not_allowed` | The presser is neither the current approver nor the user the pressed message was sent to, the callback data names another request than the pressed message, or the workflow refused (own request, inactive employee or service). Reveals nothing about the request | "You cannot decide on this request" | yes |
 | `not_linked` | The Telegram id is not linked | "Your Telegram account is not linked to Welcome Aboard" | yes |
 | `unavailable` (set by AP) | ERPNext unreachable | "Temporarily unavailable, nothing changed, try again" | yes |
 
@@ -472,7 +476,7 @@ After `outdated`, `sync_messages` re-renders the pressed message. `not_allowed` 
 
 ### 3.5 Callback data and the decision API
 
-`callback_data` (max 64 bytes): `wa|<request>|<round>|<action>`, for example `wa|ACR-2026-00012|1|A` (≈22 bytes). Action codes map to workflow actions (`A` = Approve, `R` = Reject). ERPNext builds the buttons from the transitions the approver can take in the current state, so adding a workflow stage needs no flow change.
+`callback_data` (max 64 bytes): `wa|<request>|<round>|<action>`, for example `wa|ACR-2026-00012|1|A` (≈22 bytes). Action codes map to workflow actions (`A` = Approve, `R` = Reject). ERPNext builds the buttons from the transitions the approver can take in the current state, so adding a workflow stage needs no flow change. The buttons are computed for the approver, not for the session user: the delivery worker runs as Administrator, and Frappe's `get_transitions` uses the session user's roles and ignores self-approval (v15 source). So the worker keeps only the transitions out of the current state that have an action code, whose allowed role the approver holds, and that pass the self-approval rule and their conditions. Cancel and Expire have no code and never become buttons.
 
 Callback data is **not** trusted: a modified client can send any data. Authorization relies only on `from.id` → Telegram Link → user, checked by ERPNext.
 
@@ -480,10 +484,10 @@ Callback data is **not** trusted: a modified client can send any data. Authoriza
 
 - Input: `request`, `round`, `action`, `telegram_user_id`, `chat_id`, `message_id`, `callback_query_id`.
 - Caller must be the WA Integration user.
-- Steps (inbound pipeline, 2.10): resolve the presser (else `not_linked`) → lock the request and read it fresh → authorize: the presser is the current approver or the user the pressed message was sent to (else `not_allowed`) → round and action still open (else `outdated`) → `apply_workflow` as the presser → `done`, or `not_allowed` when the workflow or `validate_transition` refuses. Authorization comes before the `outdated` check, so a stranger learns nothing about a request's state.
+- Steps (inbound pipeline, 2.10): resolve the presser (else `not_linked`) → locate the request from the pressed message's outbox row (chat id + message id); `request` from the callback data must match it (else `not_allowed`) and is used alone only for an orphan message (E15) → lock the request and read it fresh → authorize: the presser is the current approver or the user the located row was sent to (else `not_allowed`) → round and action still open (else `outdated`) → `apply_workflow` as the presser → `done`, or `not_allowed` when the workflow or `validate_transition` refuses. Authorization comes before the `outdated` check, so a stranger learns nothing about a request's state.
 - Business outcomes return HTTP 200 with a `code`. Only real failures return 5xx. This keeps Activepieces runs green for "already decided".
 
-`POST /api/method/welcome_aboard.api.link_telegram`: `token`, `telegram_user_id`, `chat_id`, `username` → `linked | token_invalid | already_linked_elsewhere` (an expired token is simply gone from the cache, so it is invalid). On success it re-queues the user's Waiting for Link and Failed rows of Pending requests for the new chat, and `sync_messages` adds a message for any Pending request that has none in that chat (E12, E13).
+`POST /api/method/welcome_aboard.api.link_telegram`: `token`, `telegram_user_id`, `chat_id`, `chat_type`, `username` → `linked | token_invalid | already_linked_elsewhere | not_private` (an expired token is simply gone from the cache, so it is invalid; `not_private` also deletes the token, E37). On success, the user's rows of Pending requests that have no `message_id` (Waiting for Link, failed sends) are re-queued for the new chat. Rows whose `message_id` belongs to another chat become Dropped: Telegram counts message ids per chat, so editing one in the new chat would overwrite an unrelated message. `sync_messages` then adds a fresh message for any Pending request that has no live row in the new chat (E12, E13).
 
 ---
 
@@ -499,7 +503,7 @@ Most rows follow from five invariants that are built once (2.10), not case by ca
 - **I4. Transport carries no authority** (secrets, API key, callback data re-checked): E20, E21, E22.
 - **I5. Each delivery is claimed before the call and retried until Sent or Failed, and every stuck or failed delivery is visible** (outbox, Notification 2.9, admin alert 3.3): E7–E9, E11–E13, E22, E23.
 
-Edge-case tasks (P5) therefore mostly demonstrate a case on the live system and record the evidence. Fix work is expected only where a demo fails, and for the standalone cases (E24, E25, E27, E29, E30).
+Edge-case tasks (P5) therefore mostly demonstrate a case on the live system and record the evidence. Fix work is expected only where a demo fails, and for the standalone cases (E24, E25, E27, E29, E30, E37).
 
 | # | What breaks | How we detect it | How we close it |
 |---|---|---|---|
@@ -514,16 +518,16 @@ Edge-case tasks (P5) therefore mostly demonstrate a case on the live system and 
 | E9 | **Activepieces down** on submit | WA-1 call refused or times out | Outbox retries with backoff (1, 5, 15, 60 min …); after N attempts Failed, the Notification (2.9) tells Access Admin; the approver can decide in the ERPNext desk |
 | E10 | **Activepieces down** when the button is pressed | Telegram cannot deliver the webhook | Telegram keeps updates for up to 24 h and redelivers. The late callback is processed against the current state; the expired callback query toast is ignored; `sync_messages` updates the message. `getWebhookInfo` checked by the runbook |
 | E11 | **Telegram API down** or rate limit on send/edit | WA-1 returns Telegram's 5xx or 429 | Outbox retries (respecting `retry_after`); decisions in ERPNext are not blocked by Telegram |
-| E12 | **Approver blocked the bot** | 403 from Telegram | Outbox row Failed with `error_code` 403; the Notification (2.9) tells the approver and Access Admin; the ToDo is already in ERPNext, so a decision in the desk is still possible. Connecting Telegram again re-queues the Failed rows (3.5) |
+| E12 | **Approver blocked the bot** | 403 from Telegram | Outbox row Failed with `error_code` 403; the Notification (2.9) tells the approver and Access Admin; the ToDo is already in ERPNext, so a decision in the desk is still possible. Connecting Telegram again sends fresh messages to the new chat (3.5) |
 | E13 | **Approver not linked at all** (likely in review: the reviewer skips step 0) | No Telegram Link when `sync_messages` runs | Submit allowed; outbox row Waiting for Link; the request form shows "Waiting: the approver has not connected Telegram" (`telegram_status`, 2.2); the approver gets a bell notification and the ToDo in ERPNext; the dashboard counts it. When the approver links Telegram, `link_telegram` re-queues the waiting rows, so a skipped step 0 costs a minute, not a silent bot |
 | E14 | **Deadline passed** without decision | Scheduler finds Pending with `expires_at` < now | Expire through `transition`; the message shows "Expired"; requester notified (2.9); later presses get `outdated`. Reminder at 24 h (Q8) |
 | E15 | **Duplicate Telegram message** (the WA-1 call timed out after Telegram had sent, the row was retried) | A press carries a message id that no outbox row knows | The row keeps the second message. The orphan is recorded as a new row on its first press by the current approver in their linked chat (2.10) and kept up to date from then on. Overlapping workers cannot cause duplicates: rows are claimed before the call |
-| E16 | **Request cancelled after sending** | Cancel transition | The message shows "Cancelled by the requester", buttons removed; later presses get `outdated` |
+| E16 | **Request cancelled after sending** | Cancel transition (the cancel hooks, 2.10) | The message shows "Cancelled by the requester", buttons removed; the ToDo is closed and unsent rows are Dropped; later presses get `outdated` |
 | E17 | **Request changed after sending** | Not possible: submitted docs are locked | Change = Cancel + Amend (Amend permission If Owner; internal fields are No Copy, 2.2), which creates a new document and a new message. Submitting the amendment also syncs the original, whose message then shows "Cancelled, replaced by ACR-…-1" |
 | E18 | **Decided in ERPNext desk** while the Telegram message is open | Workflow transition with channel ERPNext | The message shows "Approved in ERPNext by …" |
 | E19 | **Approver changes** (left, on leave, wrong person) | Admin uses Reassign; approver user disabled | `start_round` with the new approver: new round, the ToDo moves to the new approver, the old message shows "Reassigned to …", a new message goes out; `validate_transition` refuses disabled users |
 | E20 | **Forged request to Activepieces webhooks** | Missing or wrong secret header | WA-1: 401. WA-2: Telegram secret_token mismatch, stop. Secrets are long random values, rotatable |
-| E21 | **Forged callback data** from a modified client | Data does not match an existing request/round/action, or presser not authorized | Validation in ERPNext; callback data carries no authority. A presser who is not the approver gets `not_allowed` before the request's state is read into the answer |
+| E21 | **Forged callback data** from a modified client | Data does not match an existing request/round/action, or presser not authorized | Validation in ERPNext; callback data carries no authority. The request is taken from the pressed message's outbox row, so data naming another request gets `not_allowed`. A presser who is not the approver gets `not_allowed` before the request's state is read into the answer |
 | E22 | **Integration API key revoked or wrong** | 401/403 from ERPNext | Treated like E7 for the user; the admin chat gets an alert with the 401/403 status (3.3); admin fixes the connection |
 | E23 | **Notification sent before the transaction committed** (or rolled back after) | — (prevention) | Outbox job enqueued with `enqueue_after_commit`, so AP never sees an uncommitted request |
 | E24 | **Unsafe characters in user text** (`<`, `&` in justification) break Telegram HTML parsing | 400 "can't parse entities" | Escape all user text; truncate to the 4096-char limit |
@@ -539,6 +543,7 @@ Edge-case tasks (P5) therefore mostly demonstrate a case on the live system and 
 | E34 | *(stretch, T36)* **Delegation chains or cycles** (A → B, B → A) | Delegate's own delegation | Only one level is followed; overlapping delegations for one approver rejected on save |
 | E35 | *(stretch, T36)* **Delegation starts while requests are pending** | Delegation save / daily job | Pending requests move to the delegate through `start_round`; the approver's old buttons become outdated (E4) |
 | E36 | **Resubmit pressed twice**, on a request that is no longer Expired, or after `needed_by` has passed | Frappe's modified-timestamp check and the workflow state; `validate_transition` for the deadline | The second call is refused (stale document or no longer Expired); one new round, one new message. After the deadline Resubmit is refused with "Cancel and amend with a new date" |
+| E37 | **Linking from a group chat** (`/start <token>` sent where the bot is a group member) | `chat.type` is not `private` | `not_private`: nothing is linked and the token is deleted, because the group has seen it; the bot asks to connect again from a private chat (2.7). Approval messages never go to a group |
 
 ---
 
@@ -761,20 +766,21 @@ Tracker conventions:
 | **P3** | **ERPNext data model** (former spike T10 merged into T14 and T15: the real objects are built and checked directly) | | | | |
 | T12 | Access Service + Settings | Catalogue with 5 services, Settings single | Services visible to requesters; settings editable by admin only | T04 | S |
 | T13 | Access Request + Item DocTypes | Submittable request with the fields and field protection from 2.2 (permlevels, Allow on Submit, No Copy, virtual `telegram_status`), built in the UI with `developer_mode` | Draft can be created and submitted; other fields lock after submit; the owner cannot change protected fields through the REST API; history tracked | T12 | M |
-| T14 | Roles, permissions, approver resolution, seed | Roles from 2.4 with the permission hooks; `assign_approver` (including the role rule) and `start_round` with the ToDo (2.5, 2.10); idempotent seed script for demo users and Employee records | Matrix in 2.4 verified by logging in as each role; a manager without Access Approver is never chosen; Appendix A permission items confirmed | T13 | M |
-| T15 | Workflow and transition core | Workflow from 2.3; `validate_transition`, `apply_state_change`, `transition` (2.10); submit validations for an inactive employee or a disabled service (E26) and the duplicate warning (E27) | Desk approve/reject works; the owner never sees Approve (E6, desk path); decision fields are set only by Approve and Reject; E26 and E27 shown; Appendix A workflow items confirmed | T14 | M |
-| T16 | Telegram linking | Telegram Link DocType, Connect button, token in cache, `link_telegram`, WA-2 `/start` branch wired | Linking works end to end through the bot; E25 closed | T09, T14 | M |
+| T14 | Roles, permissions, approver resolution, seed | Roles from 2.4 with the role-aware permission hooks; `assign_approver` (including the role rule), `start_round` and `sync_todo` (2.5, 2.10); idempotent seed script for demo users and Employee records with `create_user_permission = 0` (2.4) | Matrix in 2.4 verified by logging in as each role: `manager-a` (Access Manager + Access Approver) sees every request and opens one filed by `employee-a`; demo users have no Employee User Permissions; WA Integration can call only the three methods in 2.4; a manager without Access Approver is never chosen; Appendix A permission items confirmed | T13 | M |
+| T15 | Workflow and transition core | Workflow from 2.3; `validate_transition`, `apply_state_change`, `transition` (2.10); submit validations for an inactive employee or a disabled service (E26) and the duplicate warning (E27) | Desk approve/reject works; the owner never gets Approve through (E6, desk path); decision fields are set only by Approve and Reject; a REST `set_value` of `workflow_state` and a `frappe.client.submit` both pass through `validate_transition` (Resubmit after `needed_by` refused; the submit gets an approver and a round); E26 and E27 shown; Appendix A workflow items confirmed | T14 | M |
+| T38 | Plan change: walking skeleton | The thinnest live path (CLAUDE.md, walking skeleton): Telegram Link DocType (moved from T16; the demo row is entered by the admin) → on submit an after-commit job renders the message with `welcome_aboard.core` and calls WA-1 directly (no outbox, no retries) → press → WA-2 → minimal `decide_access_request` (presser via Telegram Link, lock, current-approver check, `transition`) → the message is edited the same direct way. T17 and T19 replace the direct calls and harden them | On live: a request submitted as `employee-a` reaches `manager-a`'s Telegram; Approve and Reject set the state, the history shows `manager-a`, the message loses its buttons | T09, T15 | M |
+| T16 | Telegram linking | Connect button, token in cache, `link_telegram` (private chats only), WA-2 `/start` branch wired | Linking works end to end through the bot; E25 and E37 closed; re-linking to another account drops the old chat's rows and sends fresh messages | T09, T14, T38 | M |
 | **P4** | **Integration** | | | | |
-| T17 | Outbox and `sync_messages` | Outbox DocType, `request_sync` and `sync_messages`, delivery worker with claims and render at delivery, message template, scheduler pass, error classification (3.2), Notification fixtures (2.9), `telegram_status` | Submit creates exactly one Sent row with `message_id`; a decision during a slow send still ends with the final text; AP stopped → retries, then Failed and a notification; linking later sends the pending messages (E8, E9, E13, E23, E24) | T09, T15, T16 | L |
-| T19 | Decision API | Inbound pipeline and `decide_access_request` (2.10, 3.5): lock first, authorize before the `outdated` check | One script (`bench execute` or curl) drives every result code on the live site, including a stranger pressing a decided request (`not_allowed`, no status in the toast); its output is the evidence reused in P5 | T15, T16 | M |
-| T20 | Flow WA-2 complete | Decide branch with toast, unavailable branch with the admin alert (3.3), exported to git | All codes from 3.4 reachable from Telegram; stopping ERPNext gives the toast and an admin alert | T09, T19 | S |
+| T17 | Outbox and `sync_messages` | Outbox DocType, `request_sync` and `sync_messages`, delivery worker with per-row claims and render at delivery (replaces T38's direct calls), message template, scheduler pass, error classification (3.2), Notification fixtures (2.9), `telegram_status` | Submit creates exactly one Sent row with `message_id`; a decision during a slow first send still ends with the final text; AP stopped with several rows due → retries without duplicates, then Failed and a notification; linking later sends the pending messages (E8, E9, E13, E23, E24) | T09, T15, T16, T38 | L |
+| T19 | Decision API | Inbound pipeline and `decide_access_request` (2.10, 3.5), grown from T38's minimal version: locate by the pressed message, lock first, authorize before the `outdated` check, savepoint around `apply_workflow` | One script (`bench execute` or curl) drives every result code on the live site, including a stranger pressing a decided request and forged callback data naming another request (`not_allowed`, no status in the toast); its output is the evidence reused in P5 | T15, T16, T38 | M |
+| T20 | Flow WA-2 complete | Decide branch with toast, unavailable branch with the admin alert for every non-2xx or unknown answer (3.3), exported to git | All codes from 3.4 reachable from Telegram; stopping ERPNext and revoking the API key each give the toast and an admin alert | T09, T19 | S |
 | T21 | Happy path end to end | Live Approve and Reject runs | Reviewer script steps for Approve and Reject pass on live; history shows the real approver; the message is updated through the outbox | T17, T20 | S |
 | T34 | Optional reject reason via reply (Q7) | `add_decision_reason` on the inbound pipeline, WA-2 reply branch, hint in the rejected message | A reply on a rejected message stores the reason; E31, E32 behave as described | T21 | S |
 | **P5** | **Edge cases** (demonstrate on live and record the evidence in the task; fix only where a demo fails, see the invariants in section 4) | | | | |
 | T22 | Double and concurrent presses | E1, E2, E28 shown | Two parallel calls → one transition; the second gets `outdated` | T21 | S |
 | T23 | Stale and duplicate messages | E3, E15 shown (E4 needs Reassign and Resubmit, so it is shown in T25 and T35) | An old message press gives the right toast and the message is re-rendered | T21 | S |
 | T24 | Wrong person and self-approval | E5, E6, E21 shown on all paths | Unlinked, other-user and owner presses refused and logged | T21 | S |
-| T25 | Cancel, amend, decided in desk, reassign | Admin Reassign action (calls `start_round`, moves the ToDo); E4 and E16–E19 shown | The Telegram message reflects each case; after Reassign only the new approver has the ToDo and access | T21 | M |
+| T25 | Cancel, amend, decided in desk, reassign | Admin Reassign action (calls `start_round`; `sync_todo` moves the ToDo); E4 and E16–E19 shown | The Telegram message reflects each case; after Reassign only the new approver has the ToDo and access (no DocShare left); Cancel from Pending and from Expired removes the buttons, closes the ToDo and drops unsent rows | T21 | M |
 | T26 | Deadline expiry and reminders | Expiry job and 24 h reminder, configurable timeout | A short demo timeout expires a request and its message shows "Expired" (E14) | T21 | M |
 | T27 | System failures | E7, E10–E13, E22 shown | Each failure simulated on live (stop ERPNext, stop AP, block the bot, revoke the API key) with the documented outcome, including the admin alert | T21 | M |
 | T28 | Security pass | Secrets inventory applied, integration user least privilege; E20 (forged webhook calls) and E30 (certificate expiry and renewal) shown | An external port scan (`nmap` from WSL) finds only 22, 80 and 443; runbook checklist all green; no secret in git history | T21 | S |
@@ -789,9 +795,9 @@ Tracker conventions:
 | T36 | Approver delegation (Q8b) | Approver Delegation DocType, resolution step, delegation start through `start_round` | Delegation routes new and pending requests to the delegate; E33–E35 closed | T25, T14 | M |
 | T37 | Analytics report and health job | Script Report per approver and per service (section 5); health job (7.6), or Frappe's System Health Report if it covers it | The report shows median and p90 time; a stopped scheduler or stuck delivery raises an admin notification within 10 min | T29, T30 | M |
 
-Critical path: T01 → T02/T03 → T06 → T04 (needs T11) → T12 → T13 → T14 → T15 → T17 and T19 → T20 → T21 → P5 → T29 → T32 → T33. In parallel: T05 → T09 → T16 while ERPNext is being built. Former T10 and T18 are merged (see P2 and P3), so their IDs are unused.
+Critical path: T01 → T02/T03 → T06 → T04 (needs T11) → T12 → T13 → T14 → T15 → T38 (needs T09) → T17 and T19 → T20 → T21 → P5 → T29 → T32 → T33. In parallel: T05 → T09 while ERPNext is being built; T16 right after T38. Former T10 and T18 are merged (see P2 and P3), so their IDs are unused.
 
-Estimate by the sizes above (S = 2 h, M = 4 h, L = 8 h): about 98 h for P0–P7, down from about 118 h before this cleanup. That is still more than the five days to 2026-12-08, so the P5 tasks rely on the invariants (most cases are demonstrated, not fixed) and anything that slips moves to P8.
+Estimate by the sizes above (S = 2 h, M = 4 h, L = 8 h): about 102 h for P0–P7 (98 h before the walking skeleton T38 was added on 2026-12-04, 118 h before the first cleanup). That is still more than the five days to 2026-12-08, so the P5 tasks rely on the invariants (most cases are demonstrated, not fixed) and anything that slips moves to P8.
 
 ---
 
@@ -810,14 +816,24 @@ Everything else is decided; see the Decision log.
 
 ERPNext / Frappe (T13–T17):
 
-- Workflow Transition "Allow Self Approval" hides/blocks transitions for the document owner.
-- Workflow hook names on the pinned version: `before_transition` / `after_transition` (not `before_workflow_action`), and the desk's workflow buttons go through `apply_workflow`.
+- Workflow Transition "Allow Self Approval" off also hides the buttons from the document owner in the desk (`apply_workflow` refuses them, v15 source).
+- The desk's workflow buttons go through `apply_workflow`.
 - `validate_higher_perm_levels` runs before `before_submit` / `before_update_after_submit`, so server-side writes to permlevel-1 fields survive a save by a user without permlevel-1 write.
 - Allow on Submit + read-only + permlevel fields: the owner cannot change them through the REST API.
 - `frappe.db.before_commit` / `after_commit` callbacks (or `enqueue_after_commit`) on the installed version.
 - `frappe.get_doc(..., for_update=True)` returns the locked, current row.
 - Applying a workflow under `frappe.set_user` inside a whitelisted method records the approver as the actor in the timeline.
-- `permission_query_conditions` + `has_permission` give approvers read and write (enough for `apply_workflow`) on their own requests only. Confirm that an Assignment Rule does not follow a changed `approver` field; if it does, it can replace the assign-to calls.
+- Role-level read and write for Access Approver, narrowed by the role-aware hooks (2.4), is enough for `apply_workflow` on the approver's own requests and nothing else. Confirm that an Assignment Rule does not follow a changed `approver` field; if it does, it can replace the assign-to calls.
+- `frappe.db.savepoint` and rollback to a savepoint inside a request (`transition`, 2.10).
+
+Read in the `version-15` source on 2026-12-04, to confirm on the pinned version (T13–T15, T25):
+
+- The `has_permission` hook can only deny; a DocShare still grants read. `permission_query_conditions` applies to every user, Administrator included, unless the hook skips them; `frappe.get_all` ignores it.
+- Employee `create_user_permission` defaults to 1 and adds Employee and Company User Permissions for all DocTypes when `user_id` or the flag changes; unticking it removes them.
+- Frappe v15 has no `before_transition` / `after_transition` hooks. `apply_workflow` sets the state and calls `save`, `submit` or `cancel`; Cancel runs only the cancel hooks and skips `validate_workflow`.
+- On a plain save, `validate_workflow` checks only role and condition, not self-approval. On `submit` outside `apply_workflow`, the first submitted state is set after `before_submit`.
+- `assign_to.add` reads the stored row, shares the document (read) when the assignee has no access, and no assign-to call removes the share.
+- `get_transitions` uses the session user's roles (Administrator has every role) and ignores Allow Self Approval, which defaults to on.
 - Virtual DocField (computed, not stored) for `telegram_status`, visible to the requester.
 - Notification event Save fires for newly inserted rows, with a condition on the status change.
 - Number Card dynamic filters with a relative datetime (stuck outbox rows).
