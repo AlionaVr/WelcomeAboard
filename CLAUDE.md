@@ -35,6 +35,8 @@ How to work with the user (interactive questions for decisions, detailed explana
     - Stop and ask only when a step departs from `docs/PLAN.md`, is outward-facing (push, public repo, server, external service, money) or hits a real fork.
     - If something goes sideways, stop and re-plan. Don't push on.
 - **The tracker tells the story.** The task tracker in ERPNext Projects is graded: reviewers read it top to bottom without the author. When a task starts, finishes, or the plan changes, tell the user which task to move to which status and what to note in it (until ERPNext is up: the task list in `docs/PLAN.md`). The owner moves tasks by hand at first, to learn the tracker. Update tasks yourself through the ERPNext REST API (owner's API key from `.env`) only after the owner says so, and then list every change in your report.
+    - Statuses are only those of PLAN section 8: Open, Working, Pending Review, Completed, Cancelled.
+    - A new task goes into the phase of its latest dependency; re-check the critical path.
 - **Walking skeleton.**
     - Build the thinnest end-to-end path first: request in ERPNext → Telegram message → button → status back in ERPNext, running on the local stack. Deepen after.
     - Before hardening or edge cases, check that the core flow works. If it doesn't, say so.
@@ -61,6 +63,8 @@ How to work with the user (interactive questions for decisions, detailed explana
 - Repo text (code comments, docs, configs) is English, short and plain. A comment says *why*, in one line.
 - Keep scope: do the asked step; write side findings to `tasks/todo.md`.
 - No unconfirmed details: what has not been checked on the live system is marked as an assumption.
+- Framework behaviour (a hook, a permission rule, an API) comes from the pinned version's source or is marked (verify) in PLAN Appendix A, never from memory.
+- Before building options on a constraint, name its source: task requirement (`docs/TASK.md`) or owner preference.
 
 ## Design rules
 

@@ -405,7 +405,7 @@ The decide API records a pressed message that has no outbox row (an orphan dupli
 
 - Created in BotFather, name "Welcome Aboard", commands: `/start`, `/help`, `/status` (optional).
 - Bot webhook points at flow WA-2 with `secret_token` and `allowed_updates = ["message", "callback_query"]`. A bot has only **one** webhook, so all inbound updates go through one flow with a router. If the Activepieces Telegram trigger registers its own webhook, only one flow may use it (verify).
-- The token is stored only as an Activepieces connection.
+- The token lives in the Activepieces connection and, as `TELEGRAM_BOT_TOKEN`, in the host `.env`, which `deploy/activepieces/set-telegram-webhook.sh` reads to call `setWebhook` (Decision log: Tunnel). ERPNext and git never hold it.
 
 ### 3.2 Flow WA-1 "Outbound" (ERPNext → Telegram)
 
@@ -670,8 +670,8 @@ Outline (scripts go to `deploy/`, idempotent where practical):
 
 | Secret | Lives in | Never in |
 |---|---|---|
-| Telegram bot token | Activepieces connection (encrypted with `AP_ENCRYPTION_KEY`) | ERPNext, git |
-| Telegram webhook `secret_token` | WA-2 flow (connection/variable) and the `setWebhook` call | git |
+| Telegram bot token | Activepieces connection (encrypted with `AP_ENCRYPTION_KEY`); host `.env` (`TELEGRAM_BOT_TOKEN`, read by `set-telegram-webhook.sh` for `setWebhook`) | ERPNext, git |
+| Telegram webhook `secret_token` | WA-2 flow (connection/variable); host `.env` (`TELEGRAM_WEBHOOK_SECRET`, sent with `setWebhook`) | git |
 | ERPNext → AP shared secret | Welcome Aboard Settings (Password field) and WA-1 | git |
 | ERPNext integration API key/secret | Activepieces connection | git |
 | `AP_ENCRYPTION_KEY`, `AP_JWT_SECRET`, Postgres password | Activepieces compose `.env` on the host, mode 600 | git |
@@ -855,6 +855,7 @@ Confirmed in the image (ERPNext v15.128.0, Frappe v15.130.0) on 2026-12-04 (T07)
 - Completed needs every Depends On task Completed or Cancelled and asks for Completed On.
 - Task has no Track Changes by default; T07 turns it on so status moves show in the timeline.
 - A read-only user still sees every module's workspace unless its other modules are blocked.
+- Read on a Task is enough to assign it (Add to ToDo) and to comment on it (`assign_to.add` and `add_comment` check read); tags and saves are refused. The owner keeps this for the tracker reviewer: task data stays protected and the traces carry the reviewer's name (2026-12-05).
 
 frappe_docker (T04):
 
