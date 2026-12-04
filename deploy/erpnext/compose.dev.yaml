@@ -1,0 +1,30 @@
+# Development only (PLAN 7.2 step 5): dc.sh adds this file when ERPNEXT_APP_SRC is set; docs/runbook.md explains it.
+
+x-app-src: &app-src
+  type: bind
+  source: ${ERPNEXT_APP_SRC:?}
+  target: /home/frappe/frappe-bench/apps/welcome_aboard
+  read_only: true
+
+# Read-only, so no container can plant a git hook that runs on the host.
+x-app-git: &app-git
+  type: bind
+  source: ${ERPNEXT_APP_SRC:?}/.git
+  target: /home/frappe/frappe-bench/apps/welcome_aboard/.git
+  read_only: true
+
+services:
+  # Only the backend writes: developer mode saves DocTypes edited in the desk into the clone.
+  backend:
+    volumes:
+      - <<: *app-src
+        read_only: false
+      - *app-git
+  frontend:
+    volumes: [*app-src]
+  queue-short:
+    volumes: [*app-src]
+  queue-long:
+    volumes: [*app-src]
+  scheduler:
+    volumes: [*app-src]

@@ -1,0 +1,34 @@
+# Welcome Aboard changes to the frappe_docker v15 recipe (compose.yaml + mariadb and redis overrides at the pinned tag).
+
+services:
+  db:
+    image: mariadb:${MARIADB_TAG:?}
+    environment:
+      # Upstream falls back to the password "123"; fail instead.
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:?set in .env, see .env.example}
+
+  redis-cache:
+    image: redis:${REDIS_TAG:?}
+  redis-queue:
+    image: redis:${REDIS_TAG:?}
+
+  frontend:
+    ports:
+      - 127.0.0.1:${ERPNEXT_PORT:-8000}:8080
+    environment:
+      # One site: every Host, including internal calls from Activepieces, maps to it.
+      FRAPPE_SITE_NAME_HEADER: ${ERPNEXT_SITE:?}
+    networks:
+      default:
+      welcome-aboard:
+        aliases: [erpnext]
+
+  # The queue workers run the outbox and call Activepieces (PLAN 2.10).
+  queue-short:
+    networks: [default, welcome-aboard]
+  queue-long:
+    networks: [default, welcome-aboard]
+
+networks:
+  welcome-aboard:
+    external: true

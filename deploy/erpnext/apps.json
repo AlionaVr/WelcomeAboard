@@ -1,0 +1,10 @@
+[
+  {
+    "url": "https://github.com/frappe/erpnext",
+    "branch": "v15.128.0"
+  },
+  {
+    "url": "https://github.com/AlionaVr/welcome_aboard",
+    "branch": "main"
+  }
+]
