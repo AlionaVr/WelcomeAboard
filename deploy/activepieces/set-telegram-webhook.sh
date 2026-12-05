@@ -3,7 +3,7 @@
 #   deploy/activepieces/set-telegram-webhook.sh          setWebhook, then show the webhook state
 #   deploy/activepieces/set-telegram-webhook.sh --info   only show the tunnel and webhook state
 # Run it after every tunnel start (the hostname changes). Reads the TELEGRAM_* keys from .env.
-# WA-2 uses the generic Webhook trigger: the Telegram piece's trigger sets its own webhook (piece source; confirm in T09).
+# WA-2 uses the generic Webhook trigger: the Telegram piece's own trigger would set its own webhook and secret.
 set -euo pipefail
 
 # shellcheck source=../lib.sh
@@ -22,7 +22,7 @@ tunnel_host() {
   local json
   json=$("$DEPLOY_DIR/dc.sh" activepieces exec -T app \
     curl -fsS --max-time 5 http://cloudflared:20241/quicktunnel 2>/dev/null) || return 1
-  python3 -c 'import json, sys; print(json.load(sys.stdin)["hostname"].removeprefix("https://"))' <<<"$json"
+  python3 -I -c 'import json, sys; print(json.load(sys.stdin)["hostname"].removeprefix("https://"))' <<<"$json"
 }
 
 # telegram METHOD JSON: call the Bot API with the token in a curl config and the body on stdin, both out of ps.
@@ -47,17 +47,17 @@ if [[ $mode == apply ]]; then
     die "set TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET and TELEGRAM_WEBHOOK_FLOW_ID in $ENV_FILE"
   [[ -n $host && $health == 200 ]] || die "the tunnel does not reach Activepieces yet; retry in a minute"
   # Pending updates are kept: Telegram redelivers what arrived while the tunnel was down (PLAN E10).
-  body=$(WEBHOOK_URL="https://$host/api/v1/webhooks/$TELEGRAM_WEBHOOK_FLOW_ID" python3 -c 'import json, os
+  body=$(WEBHOOK_URL="https://$host/api/v1/webhooks/$TELEGRAM_WEBHOOK_FLOW_ID" python3 -I -c 'import json, os
 print(json.dumps({"url": os.environ["WEBHOOK_URL"], "secret_token": os.environ["TELEGRAM_WEBHOOK_SECRET"],
                   "allowed_updates": ["message", "callback_query"]}))')
-  telegram setWebhook "$body" | python3 -c 'import json, sys
+  telegram setWebhook "$body" | python3 -I -c 'import json, sys
 r = json.load(sys.stdin)
 print("setWebhook:", "ok" if r.get("ok") else "FAILED: " + str(r.get("description")))
 sys.exit(0 if r.get("ok") else 1)'
 fi
 
 if [[ -n ${TELEGRAM_BOT_TOKEN:-} ]]; then
-  telegram getWebhookInfo '{}' | python3 -c 'import json, sys, datetime
+  telegram getWebhookInfo '{}' | python3 -I -c 'import json, sys, datetime
 r = json.load(sys.stdin)
 if not r.get("ok"):
     sys.exit("getWebhookInfo FAILED: " + str(r.get("description")))

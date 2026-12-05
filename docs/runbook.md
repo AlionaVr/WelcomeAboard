@@ -23,7 +23,7 @@ How to run Welcome Aboard on one machine (WSL with Docker), check it and operate
 4. **Tunnel.** `deploy/dc.sh activepieces --profile tunnel up -d`. `deploy/activepieces/set-telegram-webhook.sh --info` prints the tunnel URL and checks Activepieces through it.
 5. **ERPNext image.** `deploy/erpnext/build-image.sh` (about 8 min, 4 GB). It records the app commits in image labels: `docker image inspect welcome-aboard-erpnext:<tag> --format '{{json .Config.Labels}}'`. The labels show the commits at build start.
 6. **ERPNext.** `deploy/dc.sh erpnext up -d`, then `deploy/erpnext/create-site.sh` (about 2 min; a rerun only re-applies the settings). Open http://erp.localhost:8000, log in as `Administrator` with `ERPNEXT_ADMIN_PASSWORD`, finish the setup wizard (company, currency, timezone; leave "Generate Demo Data" off).
-7. **Telegram (T09).** After flow WA-2 exists: fill `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_FLOW_ID`, run `deploy/activepieces/set-telegram-webhook.sh`. WA-2 uses the generic Webhook trigger: per the piece source at 0.94.0-hotfix.1, the Telegram piece's trigger calls `setWebhook` itself with another secret and URL (assumption until T09 confirms it).
+7. **Flows and Telegram.** Create the Telegram connection and the variables, import both flows from `activepieces/flows/`, publish them and fill `WA1_FLOW_ID` and `TELEGRAM_WEBHOOK_FLOW_ID` ([activepieces/README.md](../activepieces/README.md), "Set up on a new instance"). Then run `deploy/activepieces/set-telegram-webhook.sh`. WA-2 uses the generic Webhook trigger because the Telegram piece's own trigger calls `setWebhook` itself, with another secret and URL (piece source at 0.94.0-hotfix.1).
 
 ## Checks
 
@@ -36,6 +36,7 @@ How to run Welcome Aboard on one machine (WSL with Docker), check it and operate
 | Apps on the site | `deploy/dc.sh erpnext exec backend bench --site erp.localhost list-apps` | frappe, erpnext, welcome_aboard |
 | Only local ports | `ss -ltn` | 8000 and 8080 on `127.0.0.1` only |
 | Tunnel and webhook | `deploy/activepieces/set-telegram-webhook.sh --info` | HTTP 200 through the tunnel; webhook URL on the current tunnel; no recent error |
+| WA-1 (ERPNext -> Telegram) | `deploy/activepieces/wa1-test.sh send <chat_id>` | HTTP 200 and Telegram's `{"ok":true,...}`; the message arrives with two buttons, and a press shows up as a run of WA-2 |
 | ERPNext -> Activepieces | `deploy/dc.sh erpnext exec queue-short curl -s http://activepieces/api/v1/health` | `{"status":"Healthy"}` |
 | Activepieces -> ERPNext | `deploy/dc.sh activepieces exec worker curl -s http://erpnext:8080/api/method/ping` | `{"message":"pong"}` |
 

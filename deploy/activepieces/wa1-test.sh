@@ -8,19 +8,23 @@ set -euo pipefail
 
 # shellcheck source=../lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
-load_secrets
+require_env_file
+# Only the keys it needs, not exported: the Python and curl children never see the other secrets.
+secret=$(env_value WA1_WEBHOOK_SECRET || true)
+flow_id=$(env_value WA1_FLOW_ID || true)
+port=$(env_value ACTIVEPIECES_PORT || true)
 
 usage() { die "usage: deploy/activepieces/wa1-test.sh send <chat_id> | edit <chat_id> <message_id> | checks <chat_id>"; }
 
-[[ -n ${WA1_WEBHOOK_SECRET:-} && -n ${WA1_FLOW_ID:-} ]] || die "set WA1_WEBHOOK_SECRET and WA1_FLOW_ID in $ENV_FILE"
-url="http://127.0.0.1:${ACTIVEPIECES_PORT:-8080}/api/v1/webhooks/$WA1_FLOW_ID/sync"
+[[ -n $secret && -n $flow_id ]] || die "set WA1_WEBHOOK_SECRET and WA1_FLOW_ID in $ENV_FILE"
+url="http://127.0.0.1:${port:-8080}/api/v1/webhooks/$flow_id/sync"
 request=ACR-TEST-00001
 
 # wa1 SECRET OP CHAT_ID [MESSAGE_ID]: POST one WA-1 call and print the HTTP status and the body.
 # The secret goes through a curl config on a file descriptor, so it never shows in the process list.
 wa1() {
   local body
-  body=$(OP=$2 CHAT_ID=$3 MESSAGE_ID=${4:-} REQUEST=$request python3 - <<'PY'
+  body=$(OP=$2 CHAT_ID=$3 MESSAGE_ID=${4:-} REQUEST=$request python3 -I - <<'PY'
 import json, os
 
 op, request = os.environ["OP"], os.environ["REQUEST"]
@@ -49,20 +53,20 @@ PY
 case ${1:-} in
   send)
     (($# == 2)) || usage
-    wa1 "$WA1_WEBHOOK_SECRET" send "$2"
+    wa1 "$secret" send "$2"
     ;;
   edit)
     (($# == 3)) || usage
-    wa1 "$WA1_WEBHOOK_SECRET" edit "$2" "$3"
+    wa1 "$secret" edit "$2" "$3"
     ;;
   checks)
     (($# == 2)) || usage
     echo "== wrong secret: expect a refusal and a failed run in the history"
     wa1 wrong-secret send "$2"
     echo "== unknown op: expect ok false, error_code 400"
-    wa1 "$WA1_WEBHOOK_SECRET" delete "$2"
+    wa1 "$secret" delete "$2"
     echo "== chat that does not exist: expect Telegram's own error, ok false"
-    wa1 "$WA1_WEBHOOK_SECRET" send 1
+    wa1 "$secret" send 1
     ;;
   *) usage ;;
 esac

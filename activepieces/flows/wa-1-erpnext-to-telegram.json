@@ -1,0 +1,477 @@
+{
+  "name": "WA-1 ERPNext to Telegram",
+  "type": "SHARED",
+  "summary": "",
+  "description": "",
+  "tags": [],
+  "blogUrl": "",
+  "metadata": {
+    "externalId": "XsF5WZflHucBuH6UWoYvT"
+  },
+  "author": "Admin Adminov",
+  "categories": [],
+  "pieces": [
+    "@activepieces/piece-webhook",
+    "@activepieces/piece-telegram-bot"
+  ],
+  "flows": [
+    {
+      "displayName": "WA-1 ERPNext to Telegram",
+      "trigger": {
+        "name": "trigger",
+        "valid": true,
+        "displayName": "Catch Webhook",
+        "nextAction": {
+          "name": "step_1",
+          "skip": false,
+          "type": "ROUTER",
+          "valid": true,
+          "children": [
+            {
+              "name": "step_2",
+              "skip": false,
+              "type": "PIECE",
+              "valid": true,
+              "settings": {
+                "input": {
+                  "url": {
+                    "url": "sendMessage"
+                  },
+                  "auth": "{{connections['U6HC2RjQtUCDApIc0gKKv']}}",
+                  "body": {
+                    "data": "{{trigger['output']['body']['telegram']}}"
+                  },
+                  "method": "POST",
+                  "headers": {},
+                  "failsafe": true,
+                  "body_type": "json",
+                  "queryParams": {},
+                  "followRedirects": false,
+                  "response_is_binary": false
+                },
+                "pieceName": "@activepieces/piece-telegram-bot",
+                "actionName": "custom_api_call",
+                "pieceVersion": "0.9.4",
+                "propertySettings": {
+                  "url": {
+                    "type": "MANUAL",
+                    "schema": {
+                      "url": {
+                        "type": "SHORT_TEXT",
+                        "required": true,
+                        "description": "Full URL, or a path relative to https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>",
+                        "displayName": "URL",
+                        "placeholder": "/resource",
+                        "defaultValue": "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/"
+                      }
+                    }
+                  },
+                  "body": {
+                    "type": "MANUAL",
+                    "schema": {
+                      "data": {
+                        "type": "JSON",
+                        "required": true,
+                        "displayName": "JSON Body"
+                      }
+                    }
+                  },
+                  "method": {
+                    "type": "MANUAL"
+                  },
+                  "headers": {
+                    "type": "MANUAL"
+                  },
+                  "timeout": {
+                    "type": "MANUAL"
+                  },
+                  "failsafe": {
+                    "type": "MANUAL"
+                  },
+                  "body_type": {
+                    "type": "MANUAL"
+                  },
+                  "queryParams": {
+                    "type": "MANUAL"
+                  },
+                  "followRedirects": {
+                    "type": "MANUAL"
+                  },
+                  "response_is_binary": {
+                    "type": "MANUAL"
+                  }
+                },
+                "errorHandlingOptions": {
+                  "retryOnFailure": {
+                    "value": false
+                  },
+                  "continueOnFailure": {
+                    "value": false
+                  }
+                }
+              },
+              "nextAction": {
+                "name": "step_3",
+                "skip": false,
+                "type": "PIECE",
+                "valid": true,
+                "settings": {
+                  "input": {
+                    "fields": {
+                      "body": "{{step_2.output.body ?? step_2.output.response?.body}}",
+                      "status": 200,
+                      "headers": {}
+                    },
+                    "respond": "stop",
+                    "responseType": "json"
+                  },
+                  "pieceName": "@activepieces/piece-webhook",
+                  "actionName": "return_response",
+                  "pieceVersion": "0.1.45",
+                  "propertySettings": {
+                    "fields": {
+                      "type": "MANUAL",
+                      "schema": {
+                        "body": {
+                          "type": "JSON",
+                          "required": true,
+                          "displayName": "JSON Body"
+                        },
+                        "status": {
+                          "type": "NUMBER",
+                          "required": false,
+                          "displayName": "Status",
+                          "defaultValue": 200
+                        },
+                        "headers": {
+                          "type": "OBJECT",
+                          "required": false,
+                          "displayName": "Headers"
+                        }
+                      }
+                    },
+                    "respond": {
+                      "type": "MANUAL"
+                    },
+                    "responseType": {
+                      "type": "MANUAL"
+                    }
+                  },
+                  "errorHandlingOptions": {
+                    "retryOnFailure": {
+                      "value": false
+                    },
+                    "continueOnFailure": {
+                      "value": false
+                    }
+                  }
+                },
+                "displayName": "Return Response",
+                "lastUpdatedDate": "2026-12-05T22:57:05.695Z"
+              },
+              "displayName": "Custom API Call",
+              "lastUpdatedDate": "2026-12-05T22:57:05.695Z"
+            },
+            {
+              "name": "step_4",
+              "skip": false,
+              "type": "PIECE",
+              "valid": true,
+              "settings": {
+                "input": {
+                  "url": {
+                    "url": "editMessageText"
+                  },
+                  "auth": "{{connections['U6HC2RjQtUCDApIc0gKKv']}}",
+                  "body": {
+                    "data": "{{trigger['output']['body']['telegram']}}"
+                  },
+                  "method": "POST",
+                  "headers": {},
+                  "failsafe": true,
+                  "body_type": "json",
+                  "queryParams": {},
+                  "followRedirects": false,
+                  "response_is_binary": false
+                },
+                "pieceName": "@activepieces/piece-telegram-bot",
+                "actionName": "custom_api_call",
+                "pieceVersion": "0.9.4",
+                "propertySettings": {
+                  "url": {
+                    "type": "MANUAL",
+                    "schema": {
+                      "url": {
+                        "type": "SHORT_TEXT",
+                        "required": true,
+                        "description": "Full URL, or a path relative to https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>",
+                        "displayName": "URL",
+                        "placeholder": "/resource",
+                        "defaultValue": "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/"
+                      }
+                    }
+                  },
+                  "body": {
+                    "type": "MANUAL",
+                    "schema": {
+                      "data": {
+                        "type": "JSON",
+                        "required": true,
+                        "displayName": "JSON Body"
+                      }
+                    }
+                  },
+                  "method": {
+                    "type": "MANUAL"
+                  },
+                  "headers": {
+                    "type": "MANUAL"
+                  },
+                  "timeout": {
+                    "type": "MANUAL"
+                  },
+                  "failsafe": {
+                    "type": "MANUAL"
+                  },
+                  "body_type": {
+                    "type": "MANUAL"
+                  },
+                  "queryParams": {
+                    "type": "MANUAL"
+                  },
+                  "followRedirects": {
+                    "type": "MANUAL"
+                  },
+                  "response_is_binary": {
+                    "type": "MANUAL"
+                  }
+                },
+                "errorHandlingOptions": {
+                  "retryOnFailure": {
+                    "value": false
+                  },
+                  "continueOnFailure": {
+                    "value": false
+                  }
+                }
+              },
+              "nextAction": {
+                "name": "step_5",
+                "skip": false,
+                "type": "PIECE",
+                "valid": true,
+                "settings": {
+                  "input": {
+                    "fields": {
+                      "body": "{{step_4.output.body ?? step_4.output.response?.body}}",
+                      "status": 200,
+                      "headers": {}
+                    },
+                    "respond": "stop",
+                    "responseType": "json"
+                  },
+                  "pieceName": "@activepieces/piece-webhook",
+                  "actionName": "return_response",
+                  "pieceVersion": "0.1.45",
+                  "propertySettings": {
+                    "fields": {
+                      "type": "MANUAL",
+                      "schema": {
+                        "body": {
+                          "type": "JSON",
+                          "required": true,
+                          "displayName": "JSON Body"
+                        },
+                        "status": {
+                          "type": "NUMBER",
+                          "required": false,
+                          "displayName": "Status",
+                          "defaultValue": 200
+                        },
+                        "headers": {
+                          "type": "OBJECT",
+                          "required": false,
+                          "displayName": "Headers"
+                        }
+                      }
+                    },
+                    "respond": {
+                      "type": "MANUAL"
+                    },
+                    "responseType": {
+                      "type": "MANUAL"
+                    }
+                  },
+                  "errorHandlingOptions": {
+                    "retryOnFailure": {
+                      "value": false
+                    },
+                    "continueOnFailure": {
+                      "value": false
+                    }
+                  }
+                },
+                "displayName": "Return Response",
+                "lastUpdatedDate": "2026-12-05T23:01:08.588Z"
+              },
+              "displayName": "Custom API Call",
+              "lastUpdatedDate": "2026-12-05T22:57:05.695Z"
+            },
+            {
+              "name": "step_6",
+              "skip": false,
+              "type": "PIECE",
+              "valid": true,
+              "settings": {
+                "input": {
+                  "fields": {
+                    "body": {
+                      "ok": false,
+                      "error_code": 400,
+                      "description": "Unknown op"
+                    },
+                    "status": 200,
+                    "headers": {}
+                  },
+                  "respond": "stop",
+                  "responseType": "json"
+                },
+                "pieceName": "@activepieces/piece-webhook",
+                "actionName": "return_response",
+                "pieceVersion": "0.1.45",
+                "propertySettings": {
+                  "fields": {
+                    "type": "MANUAL",
+                    "schema": {
+                      "body": {
+                        "type": "JSON",
+                        "required": true,
+                        "displayName": "JSON Body"
+                      },
+                      "status": {
+                        "type": "NUMBER",
+                        "required": false,
+                        "displayName": "Status",
+                        "defaultValue": 200
+                      },
+                      "headers": {
+                        "type": "OBJECT",
+                        "required": false,
+                        "displayName": "Headers"
+                      }
+                    }
+                  },
+                  "respond": {
+                    "type": "MANUAL"
+                  },
+                  "responseType": {
+                    "type": "MANUAL"
+                  }
+                },
+                "errorHandlingOptions": {
+                  "retryOnFailure": {
+                    "value": false
+                  },
+                  "continueOnFailure": {
+                    "value": false
+                  }
+                }
+              },
+              "displayName": "Return Response",
+              "lastUpdatedDate": "2026-12-05T22:57:05.696Z"
+            }
+          ],
+          "settings": {
+            "branches": [
+              {
+                "branchName": "Send",
+                "branchType": "CONDITION",
+                "conditions": [
+                  [
+                    {
+                      "operator": "TEXT_EXACTLY_MATCHES",
+                      "firstValue": "{{trigger['output']['body']['op']}}",
+                      "secondValue": "send",
+                      "caseSensitive": false
+                    }
+                  ]
+                ]
+              },
+              {
+                "branchName": "Edit",
+                "branchType": "CONDITION",
+                "conditions": [
+                  [
+                    {
+                      "operator": "TEXT_EXACTLY_MATCHES",
+                      "firstValue": "{{trigger['output']['body']['op']}}",
+                      "secondValue": "edit",
+                      "caseSensitive": false
+                    }
+                  ]
+                ]
+              },
+              {
+                "branchName": "Otherwise",
+                "branchType": "FALLBACK"
+              }
+            ],
+            "executionType": "EXECUTE_FIRST_MATCH"
+          },
+          "displayName": "Route by op",
+          "lastUpdatedDate": "2026-12-05T22:57:05.695Z"
+        },
+        "lastUpdatedDate": "2026-12-05T22:57:05.694Z",
+        "type": "PIECE_TRIGGER",
+        "settings": {
+          "sampleData": {},
+          "propertySettings": {
+            "authType": {
+              "type": "MANUAL"
+            },
+            "authFields": {
+              "type": "MANUAL",
+              "schema": {
+                "headerName": {
+                  "type": "SHORT_TEXT",
+                  "required": true,
+                  "description": "The name of the header to use for authentication.",
+                  "displayName": "Header Name"
+                },
+                "headerValue": {
+                  "type": "SHORT_TEXT",
+                  "required": true,
+                  "description": "The value to check against the header.",
+                  "displayName": "Header Value"
+                }
+              }
+            },
+            "liveMarkdown": {
+              "type": "MANUAL"
+            },
+            "syncMarkdown": {
+              "type": "MANUAL"
+            },
+            "testMarkdown": {
+              "type": "MANUAL"
+            }
+          },
+          "pieceName": "@activepieces/piece-webhook",
+          "pieceVersion": "0.1.45",
+          "triggerName": "catch_webhook",
+          "input": {
+            "authType": "header",
+            "authFields": {
+              "headerName": "X-WA-Secret",
+              "headerValue": "{{variables['WA1_WEBHOOK_SECRET']}}"
+            }
+          }
+        }
+      },
+      "valid": true,
+      "schemaVersion": "28",
+      "notes": []
+    }
+  ],
+  "status": "PUBLISHED"
+}

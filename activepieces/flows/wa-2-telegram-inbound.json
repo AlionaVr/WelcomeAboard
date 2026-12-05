@@ -1,0 +1,306 @@
+{
+  "name": "WA-2 Telegram inbound",
+  "type": "SHARED",
+  "summary": "",
+  "description": "",
+  "tags": [],
+  "blogUrl": "",
+  "metadata": {
+    "externalId": "rYNqJFuaisoSmQXzW0MYH"
+  },
+  "author": "Admin Adminov",
+  "categories": [],
+  "pieces": [
+    "@activepieces/piece-webhook",
+    "@activepieces/piece-telegram-bot"
+  ],
+  "flows": [
+    {
+      "displayName": "WA-2 Telegram inbound",
+      "trigger": {
+        "name": "trigger",
+        "valid": true,
+        "displayName": "Catch Webhook",
+        "nextAction": {
+          "name": "step_1",
+          "skip": false,
+          "type": "ROUTER",
+          "valid": true,
+          "children": [
+            {
+              "name": "step_2",
+              "skip": false,
+              "type": "PIECE",
+              "valid": true,
+              "settings": {
+                "input": {
+                  "auth": "{{connections['U6HC2RjQtUCDApIc0gKKv']}}",
+                  "text": "Welcome Aboard received your answer. Decisions are not connected yet.",
+                  "show_alert": true,
+                  "callback_query_id": "{{trigger['output']['body']['callback_query']['id']}}"
+                },
+                "pieceName": "@activepieces/piece-telegram-bot",
+                "actionName": "answer_callback_query",
+                "pieceVersion": "0.9.4",
+                "propertySettings": {
+                  "url": {
+                    "type": "MANUAL"
+                  },
+                  "text": {
+                    "type": "MANUAL"
+                  },
+                  "cache_time": {
+                    "type": "MANUAL"
+                  },
+                  "show_alert": {
+                    "type": "MANUAL"
+                  },
+                  "callback_query_id": {
+                    "type": "MANUAL"
+                  }
+                },
+                "errorHandlingOptions": {
+                  "retryOnFailure": {
+                    "value": false
+                  },
+                  "continueOnFailure": {
+                    "value": true
+                  }
+                }
+              },
+              "displayName": "Answer Callback Query",
+              "lastUpdatedDate": "2026-12-05T21:58:41.629Z"
+            },
+            {
+              "name": "step_3",
+              "skip": false,
+              "type": "PIECE",
+              "valid": true,
+              "settings": {
+                "input": {
+                  "auth": "{{connections['U6HC2RjQtUCDApIc0gKKv']}}",
+                  "format": "None",
+                  "chat_id": "{{trigger['output']['body']['message']['chat']['id']}}",
+                  "message": "Linking Telegram to Welcome Aboard is not available yet. Please try again later.",
+                  "reply_markup": {},
+                  "protect_content": false,
+                  "web_page_preview": false,
+                  "disable_notification": false
+                },
+                "pieceName": "@activepieces/piece-telegram-bot",
+                "actionName": "send_text_message",
+                "pieceVersion": "0.9.4",
+                "propertySettings": {
+                  "format": {
+                    "type": "MANUAL"
+                  },
+                  "chat_id": {
+                    "type": "MANUAL"
+                  },
+                  "message": {
+                    "type": "MANUAL"
+                  },
+                  "instructions": {
+                    "type": "MANUAL"
+                  },
+                  "reply_markup": {
+                    "type": "MANUAL"
+                  },
+                  "protect_content": {
+                    "type": "MANUAL"
+                  },
+                  "web_page_preview": {
+                    "type": "MANUAL"
+                  },
+                  "message_thread_id": {
+                    "type": "MANUAL"
+                  },
+                  "instructions_format": {
+                    "type": "MANUAL"
+                  },
+                  "reply_to_message_id": {
+                    "type": "MANUAL"
+                  },
+                  "disable_notification": {
+                    "type": "MANUAL"
+                  }
+                },
+                "errorHandlingOptions": {
+                  "retryOnFailure": {
+                    "value": false
+                  },
+                  "continueOnFailure": {
+                    "value": false
+                  }
+                }
+              },
+              "displayName": "Send Text Message",
+              "lastUpdatedDate": "2026-12-05T21:58:41.555Z"
+            },
+            {
+              "name": "step_4",
+              "skip": false,
+              "type": "PIECE",
+              "valid": true,
+              "settings": {
+                "input": {
+                  "auth": "{{connections['U6HC2RjQtUCDApIc0gKKv']}}",
+                  "format": "None",
+                  "chat_id": "{{trigger['output']['body']['message']['chat']['id']}}",
+                  "message": "Welcome Aboard sends you access requests that need your decision. Approve or reject them here with one tap. \n\nTo receive requests, open Welcome Aboard in ERPNext and press \"Connect Telegram\": http://erp.localhost:8000",
+                  "reply_markup": {},
+                  "protect_content": false,
+                  "web_page_preview": false,
+                  "disable_notification": false
+                },
+                "pieceName": "@activepieces/piece-telegram-bot",
+                "actionName": "send_text_message",
+                "pieceVersion": "0.9.4",
+                "propertySettings": {
+                  "format": {
+                    "type": "MANUAL"
+                  },
+                  "chat_id": {
+                    "type": "MANUAL"
+                  },
+                  "message": {
+                    "type": "MANUAL"
+                  },
+                  "instructions": {
+                    "type": "MANUAL"
+                  },
+                  "reply_markup": {
+                    "type": "MANUAL"
+                  },
+                  "protect_content": {
+                    "type": "MANUAL"
+                  },
+                  "web_page_preview": {
+                    "type": "MANUAL"
+                  },
+                  "message_thread_id": {
+                    "type": "MANUAL"
+                  },
+                  "instructions_format": {
+                    "type": "MANUAL"
+                  },
+                  "reply_to_message_id": {
+                    "type": "MANUAL"
+                  },
+                  "disable_notification": {
+                    "type": "MANUAL"
+                  }
+                },
+                "errorHandlingOptions": {
+                  "retryOnFailure": {
+                    "value": false
+                  },
+                  "continueOnFailure": {
+                    "value": false
+                  }
+                }
+              },
+              "displayName": "Send Text Message",
+              "lastUpdatedDate": "2026-12-05T21:58:41.555Z"
+            }
+          ],
+          "settings": {
+            "branches": [
+              {
+                "branchName": "Button press",
+                "branchType": "CONDITION",
+                "conditions": [
+                  [
+                    {
+                      "operator": "TEXT_START_WITH",
+                      "firstValue": "{{trigger['output']['body']['callback_query']['data']}}",
+                      "secondValue": "wa|",
+                      "caseSensitive": false
+                    }
+                  ]
+                ]
+              },
+              {
+                "branchName": "Start with token",
+                "branchType": "CONDITION",
+                "conditions": [
+                  [
+                    {
+                      "operator": "TEXT_START_WITH",
+                      "firstValue": "{{trigger['output']['body']['message']['text']}}",
+                      "secondValue": "/start",
+                      "caseSensitive": false
+                    },
+                    {
+                      "operator": "TEXT_DOES_NOT_EXACTLY_MATCH",
+                      "firstValue": "{{trigger['output']['body']['message']['text']}}",
+                      "secondValue": "/start",
+                      "caseSensitive": false
+                    }
+                  ]
+                ]
+              },
+              {
+                "branchName": "Otherwise",
+                "branchType": "FALLBACK"
+              }
+            ],
+            "executionType": "EXECUTE_FIRST_MATCH"
+          },
+          "displayName": "Route by update type",
+          "lastUpdatedDate": "2026-12-05T21:58:41.554Z"
+        },
+        "lastUpdatedDate": "2026-12-05T21:58:41.554Z",
+        "type": "PIECE_TRIGGER",
+        "settings": {
+          "sampleData": {},
+          "propertySettings": {
+            "authType": {
+              "type": "MANUAL"
+            },
+            "authFields": {
+              "type": "MANUAL",
+              "schema": {
+                "headerName": {
+                  "type": "SHORT_TEXT",
+                  "required": true,
+                  "description": "The name of the header to use for authentication.",
+                  "displayName": "Header Name"
+                },
+                "headerValue": {
+                  "type": "SHORT_TEXT",
+                  "required": true,
+                  "description": "The value to check against the header.",
+                  "displayName": "Header Value"
+                }
+              }
+            },
+            "liveMarkdown": {
+              "type": "MANUAL"
+            },
+            "syncMarkdown": {
+              "type": "MANUAL"
+            },
+            "testMarkdown": {
+              "type": "MANUAL"
+            }
+          },
+          "pieceName": "@activepieces/piece-webhook",
+          "pieceVersion": "0.1.45",
+          "triggerName": "catch_webhook",
+          "input": {
+            "authType": "header",
+            "authFields": {
+              "headerName": "X-Telegram-Bot-Api-Secret-Token",
+              "headerValue": "{{variables['TELEGRAM_WEBHOOK_SECRET']}}"
+            }
+          }
+        }
+      },
+      "valid": true,
+      "schemaVersion": "28",
+      "notes": []
+    }
+  ],
+  "status": "PUBLISHED"
+}
