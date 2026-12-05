@@ -747,8 +747,10 @@ Tracker conventions:
 - Task description template: **Result** (what exists after), **Done when** (checkable criterion), **Notes** (decisions, surprises).
 - Status flow: Open → Working → Pending Review (works on the live system, not yet re-checked) → Completed. Dropped work: Cancelled with a reason, never deleted.
 - Plan changes: a comment on the affected task ("Plan change: … because …") and new tasks prefixed `Plan change:`. Edge-case tasks reference E-numbers from section 4.
+- Assignment: a work item is assigned (Assign To) to whoever works on it when it moves to Working; phases stay unassigned. ERPNext closes the assignment when the task is Completed.
+- Comments and Notes are one or two short sentences in plain English for colleagues: what happened and why. Hashes, versions and internals stay in git and this plan.
 - Tasks done before the tracker exists (P0, P1) are backfilled with real dates when it is set up (T07).
-- The owner moves tasks by hand at first. On the owner's go-ahead, threads switch to the ERPNext REST API with the owner's API key, so entries still show the owner as author; each change is listed in the thread's report.
+- The owner moves tasks by hand at first. On the owner's go-ahead, threads make changes as the owner's user (REST API with the owner's key, or a bench script run as that user), so entries still show the owner as author; each change is listed in the thread's report.
 - Size: S ≤ 2 h, M ≈ half a day, L ≈ a day.
 - Task IDs are stable identifiers (they are referenced across this plan); the row order in the table is the execution order.
 

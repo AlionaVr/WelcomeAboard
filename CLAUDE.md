@@ -34,8 +34,10 @@ How to work with the user (interactive questions for decisions, detailed explana
     - For the task at hand, write the steps to `tasks/todo.md` as checkboxes, explain them to the user, then build without waiting for approval; tick items as you go.
     - Stop and ask only when a step departs from `docs/PLAN.md`, is outward-facing (push, public repo, server, external service, money) or hits a real fork.
     - If something goes sideways, stop and re-plan. Don't push on.
-- **The tracker tells the story.** The task tracker in ERPNext Projects is graded: reviewers read it top to bottom without the author. When a task starts, finishes, or the plan changes, tell the user which task to move to which status and what to note in it (until ERPNext is up: the task list in `docs/PLAN.md`). The owner moves tasks by hand at first, to learn the tracker. Update tasks yourself through the ERPNext REST API (owner's API key from `.env`) only after the owner says so, and then list every change in your report.
+- **The tracker tells the story.** The task tracker in ERPNext Projects is graded: reviewers read it top to bottom without the author. When a task starts, finishes, or the plan changes, tell the user which task to move to which status and what to note in it (until ERPNext is up: the task list in `docs/PLAN.md`). The owner moves tasks by hand at first, to learn the tracker. Update tasks yourself only after the owner says so, as the owner's user (REST API with the owner's key, or a bench script run as that user), and then list every change in your report.
     - Statuses are only those of PLAN section 8: Open, Working, Pending Review, Completed, Cancelled.
+    - When a work item moves to Working, it is assigned (Assign To) to whoever does it; phases stay unassigned.
+    - Comments and Notes are one or two short sentences in plain English: what happened and why. No hashes, versions or internals unless a colleague needs them.
     - A new task goes into the phase of its latest dependency; re-check the critical path.
 - **Walking skeleton.**
     - Build the thinnest end-to-end path first: request in ERPNext → Telegram message → button → status back in ERPNext, running on the local stack. Deepen after.
