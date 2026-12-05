@@ -81,6 +81,9 @@ How to work with the user (interactive questions for decisions, detailed explana
 - The user fills `.env` by hand. Never edit an existing `.env` or automate it. When `.env.example` gets a key, tell the user which key to add, why, and how to generate it (for example `openssl rand -hex 32`).
 - A hook blocks commands that name `.env`. Never dodge it (for example by building the name from parts): check secrets only via a script file that names `.env` plainly and prints no values.
 - `docker compose config` fills in secrets: use only `config --quiet`, or `config --images` (image names only); never print or save its other output.
+- Never print a field that can hold a secret, even one that should only hold a reference such as `{{variables['NAME']}}`: compare it in a script and print match/no-match or the length.
+- After rotating a secret, check every copy (secrets file, Activepieces variable, ERPNext) against the new value before calling it done.
+- When the owner enters secrets in a UI, name the exact button that saves, and say that a reference holds the variable's name, never its value.
 
 ## Git
 

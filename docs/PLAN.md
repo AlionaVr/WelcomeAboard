@@ -1,6 +1,6 @@
 # Welcome Aboard: Project Plan
 
-Status: **decisions taken 2026-12-03** (see Decision log); still open: host choice (owner's server or Google Cloud). Nothing here is built yet. **Revised 2026-12-04** after a plan review: permission model (2.4), save and cancel hooks (2.10), inbound locate (2.10, 3.5), outbox claims and re-linking (2.10, 3.5), private-chat linking (E37), WA-2 failure branch (3.3), approver-only buttons (3.5), walking skeleton task T38.
+Status: **decisions taken 2026-12-03** (see Decision log); still open: the server's address and access (Q4). Progress is in the tracker (section 8). **Revised 2026-12-04** after a plan review: permission model (2.4), save and cancel hooks (2.10), inbound locate (2.10, 3.5), outbox claims and re-linking (2.10, 3.5), private-chat linking (E37), WA-2 failure branch (3.3), approver-only buttons (3.5), walking skeleton task T38.
 
 How to read this document:
 
@@ -31,7 +31,8 @@ How to read this document:
 | F8 | B. **Everything in Docker Compose**: `frappe_docker` with a custom ERPNext image that contains `welcome_aboard`; bench used inside the container; bind mount of the app source for fast iteration (verify) | 2026-12-03 | Owner |
 | F8a | ERPNext/Frappe v15 pinned (ERPNext v15.128.0, Frappe v15.130.0, frappe_docker v.4.4.0+f15) instead of the latest major v16: the brief, the app and the verified assumptions target v15; stability over novelty before the deadline | 2026-12-04 | Owner |
 | F9 | A. Owner's existing domain: `erp.<domain>`, `flows.<domain>` | 2026-12-03 | Owner |
-| Host | The owner's server or a Google Cloud VM, chosen later; the provided VM is not used, and the submission says where the system runs and why | 2026-12-03 | Owner (pending choice) |
+| Host | The owner's own server (Google Cloud was the alternative); the provided VM is not used, and the submission says where the system runs and why | 2026-12-06 | Owner |
+| Deploy | The owner sets up the host and deploys by hand (server baseline, DNS, backups, uptime check: T02, T03, T08, T30). Claude prepares only the server compose files in `deploy/` (Caddy and host overrides, T06), checks them locally and never logs in to the server (7.0). Host: Ubuntu 26.04; the owner checks that ports 80/443 are free | 2026-12-06 | Owner |
 | Local | No host for now: the whole stack runs in Docker Compose locally in WSL and is verified there, ports on `127.0.0.1` only. Host-only work (7.0, 7.3, Caddy, ufw, uptime, cron backups; T02, T03, T06, T08, T30) waits for the host, which is still needed before submission | 2026-12-04 | Owner |
 | F8b | Locally too, ERPNext runs from the custom image built from `apps.json` (F8), not from the `frappe_docker` dev container; so `welcome_aboard` is published on GitHub now | 2026-12-04 | Owner |
 | Tunnel | Telegram reaches the local Activepieces through a Cloudflare quick tunnel (`cloudflared`, no account). Its URL changes on restart; a script re-registers the webhook | 2026-12-04 | Owner |
@@ -46,6 +47,7 @@ How to read this document:
 | AP2 | WA-1 returns Telegram's raw JSON through `/sync`: Custom API Call with "Return Error as Output", one Return Response per branch (3.2) | 2026-12-06 | Technical default (T09) |
 | AP3 | Flow exports go through `deploy/activepieces/save-flow-export.sh`, because the Telegram piece copies the bot token into every export | 2026-12-06 | Technical default (T09) |
 | AP4 | Reviewers get the Activepieces admin login: the Community Edition has no project roles (7.7) | 2026-12-06 | Forced by the edition (T09) |
+| R2 | Access Admin has no Delete on Access Request; requests are only cancelled. Frappe lowers a naming series when its latest document is deleted (`revert_series_if_last`), so the next request would reuse the name and an old Telegram message for it could act on the new request. Only Administrator can delete (2.4) | 2026-12-06 | Owner |
 
 ---
 
@@ -55,7 +57,7 @@ A manager (or employee) files an access request in ERPNext. The responsible appr
 
 **In scope**
 
-- ERPNext and Activepieces deployed from scratch with Docker Compose on the owner's server or Google Cloud (Host in the Decision log), HTTPS, local backups.
+- ERPNext and Activepieces deployed from scratch with Docker Compose on the owner's server (Host in the Decision log), HTTPS, local backups.
 - Request DocType, workflow, roles and permissions, ERPNext ↔ Telegram account linking.
 - Two Activepieces flows (outbound to Telegram, inbound from Telegram).
 - Edge cases from section 4, each closed and demonstrable.
@@ -325,7 +327,7 @@ Why these states: they are exactly the outcomes a manager needs to count on the 
 | **Access Requester** | Employees and managers who file requests | Create; read, write, submit, cancel, amend **If Owner** | Read Access Service, Employee (limited) |
 | **Access Approver** | Approvers | Role-level read, write and submit, narrowed by the permission hooks (below) to requests they filed or must decide; write `decision_comment` (permlevel 2, 2.2) | Own Telegram Link (read) |
 | **Access Manager** | Dashboard viewers | Read all, reports, workspace; no decisions | Read Telegram Link, Notification log |
-| **Access Admin** | Process owner (System Manager on the demo) | Everything incl. reassign, settings, services catalogue; internal fields only through Reassign (2.2, R1) | |
+| **Access Admin** | Process owner (System Manager on the demo) | Everything incl. reassign, settings, services catalogue, except Delete (R2); internal fields only through Reassign (2.2, R1) | |
 | **WA Integration** | API user `activepieces@…` used only by Activepieces | No desk access; may call only `decide_access_request`, `add_decision_reason` and `link_telegram` (checked in code) | — |
 | **WA System** | No user; only Administrator holds it, as it holds every role | Expire transition only (2.3) | — |
 
@@ -358,7 +360,7 @@ Field permlevels: see 2.2.
 The rule is defined here once; other sections refer to it.
 
 1. **Assignment time.** `assign_approver` (2.5) never picks the owner or the beneficiary, including through a delegation. The requester cannot choose the approver.
-2. **Standard flag.** Approve and Reject have **Allow Self Approval** off (it defaults to on), so `apply_workflow` refuses them for the document owner (v15 source). The desk does not hide them: `get_transitions` offers Approve to an owner who holds Access Approver, and pressing it returns "Self approval is not allowed" (T15, live).
+2. **Standard flag.** Approve and Reject have **Allow Self Approval** off (it defaults to on), so `apply_workflow` refuses them for the document owner (v15 source). The desk hides them from the owner (`form/workflow.js`, `has_approval_access`; Administrator excepted), but the server's `get_transitions` still lists them, so a REST call gets "Self approval is not allowed" from `apply_workflow` (T15, live) and `validate_transition` refuses it too.
 3. **Action time, one function.** `validate_transition(doc, user)` runs on every save that changes `workflow_state` (2.10). For Approve and Reject the user must be the current `approver`, must not be the owner or the beneficiary, and the employee and services must still be active. The same function holds the rules of the other transitions (2.3) and runs for every channel: desk, REST API, Telegram (the decide API applies the workflow as the mapped user) and the scheduler.
 4. **Identity.** One Telegram account ↔ one ERPNext user (unique `telegram_user_id`). A requester cannot link their Telegram to the approver account without logging in as the approver.
 
@@ -373,6 +375,8 @@ The rule is defined here once; other sections refer to it.
 | C. Telegram Login Widget embedded in ERPNext | Polished | Needs domain set in BotFather, custom JS page in Frappe; most work |
 
 **Decision (2026-12-03): A.** The bot reply after linking names the ERPNext user, and `track_changes` on Telegram Link records the change. Re-linking replaces the user's previous Telegram account. A token is accepted only from a private chat (`chat.type = private`), so approval messages never go to a group. `/start <token>` sent in a group invalidates the token, because the whole group has seen it, and the bot asks to connect again from a private chat (E37). `/start` without a token answers with instructions and the ERPNext URL. A bot blocked by the approver shows up as a failed delivery (403), see E12.
+
+Built in T16 (live): the desk page `/app/connect-telegram` (Access Approver, Access Admin, System Manager) gets a `t.me` link from `welcome_aboard.telegram.linking.get_connect_link`. The token is 32 characters of the deep-link alphabet, kept 15 minutes in the cache and taken with GETDEL, so it works once whatever the outcome. A chat that is not private, or a `chat_id` other than `from.id`, gives `not_private` and spends the token (E37). `already_linked_elsewhere` does not name the other user. The Telegram Link row is written as the linked user, so its history shows them.
 
 ### 2.8 History
 
@@ -423,7 +427,7 @@ The decide API records a pressed message that has no outbox row (an orphan dupli
 ### 3.2 Flow WA-1 "Outbound" (ERPNext → Telegram)
 
 1. Trigger: Catch Webhook, called on `/sync`, with Header Auth on `X-WA-Secret` against the Variable `WA1_WEBHOOK_SECRET`. A wrong or missing secret gets HTTP 500 `{"message":"The flow has failed and there is no response returned"}` at once and a failed run "Webhook authentication failed", not 401 (T09, live).
-2. Router by `op`; both branches are Custom API Calls whose JSON body is ERPNext's `telegram` object as is (the Telegram piece has no inline keyboard), with "Return Error as Output" on. An unknown `op` returns `{ok: false, error_code: 400}`:
+2. Router by `op`; both branches are Custom API Calls whose JSON body is ERPNext's `telegram` object as is, with "Return Error as Output" on, so Telegram's error body comes back as output (AP2; the piece's own send and edit actions also accept `reply_markup` in 0.9.4, T09 review). An unknown `op` returns `{ok: false, error_code: 400}`:
    - `send`: `sendMessage(chat_id, text, parse_mode=HTML, reply_markup=inline_keyboard, reply_to_message_id?)`.
    - `edit`: `editMessageText(chat_id, message_id, text, parse_mode=HTML, reply_markup)`. Same parse mode as `send`; without it the escaped text (E24) shows literally.
 3. Return Response: Telegram's JSON as is, one per branch. Its body `{{step.output.body ?? step.output.response?.body}}` runs as JavaScript in the engine, so one field returns Telegram's body on success and on error (T09, live). ERPNext reads `result.message_id` on success and `error_code`, `description`, `parameters.retry_after` on failure. No body on timeout; a network error to Telegram makes Return Response fail, and the caller gets 500 (source).
@@ -507,7 +511,7 @@ Callback data is **not** trusted: a modified client can send any data. Authoriza
 - Business outcomes return HTTP 200 with a `code`. Only real failures return 5xx. This keeps Activepieces runs green for "already decided".
 - Answer body: `{"message": {"code": "done|outdated|not_allowed|not_linked", "toast": "…", "show_alert": true|false}}`. WA-2 passes `toast` and `show_alert` to `answerCallbackQuery` unchanged, so every text except the unavailable one lives in ERPNext (T38).
 
-`POST /api/method/welcome_aboard.api.link_telegram`: `token`, `telegram_user_id`, `chat_id`, `chat_type`, `username` → `linked | token_invalid | already_linked_elsewhere | not_private` (an expired token is simply gone from the cache, so it is invalid; `not_private` also deletes the token, E37). On success, the user's rows of Pending requests that have no `message_id` (Waiting for Link, failed sends) are re-queued for the new chat. Rows whose `message_id` belongs to another chat become Dropped: Telegram counts message ids per chat, so editing one in the new chat would overwrite an unrelated message. `sync_messages` then adds a fresh message for any Pending request that has no live row in the new chat (E12, E13).
+`POST /api/method/welcome_aboard.api.link_telegram`: `token` (the text after `/start `), `telegram_user_id` (`message.from.id`), `chat_id` (`message.chat.id`), `chat_type` (`message.chat.type`), `username` (`message.from.username`, optional) → `{"message": {"code": "linked|token_invalid|already_linked_elsewhere|not_private", "reply": "<plain text>"}}`. WA-2 sends `reply` to the chat without `parse_mode`, so the bot texts live in ERPNext like the toasts; a non-2xx answer or an unknown code takes the unavailable branch (3.3) (T16) (an expired token is simply gone from the cache, so it is invalid; `not_private` also deletes the token, E37). On success, the user's rows of Pending requests that have no `message_id` (Waiting for Link, failed sends) are re-queued for the new chat. Rows whose `message_id` belongs to another chat become Dropped: Telegram counts message ids per chat, so editing one in the new chat would overwrite an unrelated message. `sync_messages` then adds a fresh message for any Pending request that has no live row in the new chat (E12, E13).
 
 ---
 
@@ -616,7 +620,7 @@ Java is the owner's preference, not a requirement of the task. Honest assessment
 
 ### 7.0 Access to the server
 
-**Host change (2026-12-03).** The system runs on the owner's server or on a Google Cloud VM (chosen later), not on the provided VM. The submission message states where it runs and why. Everything below applies to whichever host is chosen; "VM" means that host.
+**Host change (2026-12-03).** The system runs on the owner's own server (chosen 2026-12-06), not on the provided VM. The submission message states where it runs and why. Everything below applies to whichever host is chosen; "VM" means that host. The owner runs every step on the server by hand (Decision log: Deploy), so the SSH access procedure below is optional, and "scripts run over SSH" means the owner runs them from `deploy/` on the host.
 
 Needed before any deploy step (T02):
 
@@ -662,11 +666,11 @@ Outline (scripts go to `deploy/`, idempotent where practical):
 
 1. Base host: SSH by key (7.0), `ufw` (22, 80, 443 only), swap, timezone, `unattended-upgrades` for security patches only, Docker Engine + compose plugin, outbound checks from 7.0.
 2. DNS: A records `erp.<domain>` and `flows.<domain>` → host IP (F9).
-3. Reverse proxy: one Caddy container on a shared Docker network `proxy`. Caddyfile: `erp.<domain>` → ERPNext `frontend:8080`, `flows.<domain>` → Activepieces. Caddy obtains and renews Let's Encrypt certificates itself, even before the upstreams exist, so HTTPS does not wait for the installs. Telegram requires a valid certificate on port 443/80/88/8443. Caddy is the only container that publishes ports (80, 443): Docker writes its own iptables rules ahead of ufw, so any other `ports:` mapping is reachable from the internet even when `ufw status` looks clean. Overrides remove the `ports:` of the ERPNext and Activepieces compose files (the official Activepieces compose publishes `8080:80`); a debug port, if ever needed, binds to `127.0.0.1`.
-4. ERPNext: `frappe_docker` production compose (base compose + MariaDB and Redis overrides, no bundled Traefik), pinned tag. The `welcome_aboard` repository is scaffolded first (T11), so the custom image `welcome-aboard-erpnext:<tag>` is built once at install from `apps.json` (erpnext + welcome_aboard), and the site is created with both apps (`bench new-site`, `install-app erpnext welcome_aboard`); no stock-image detour. Setup wizard (Company, timezone, currency). Scheduler and queue workers are their own containers.
+3. Reverse proxy: one Caddy container on a shared Docker network `proxy`. Caddyfile: `erp.<domain>` → ERPNext `frontend:8080`, `flows.<domain>` → Activepieces. Caddy obtains and renews Let's Encrypt certificates itself, even before the upstreams exist, so HTTPS does not wait for the installs. Telegram requires a valid certificate on port 443/80/88/8443. Caddy is the only container that publishes ports (80, 443): Docker writes its own iptables rules ahead of ufw, so any other `ports:` mapping is reachable from the internet even when `ufw status` looks clean. Overrides remove the `ports:` of the ERPNext and Activepieces compose files (the official Activepieces compose publishes `8080:80`); a debug port, if ever needed, binds to `127.0.0.1`. Caddy refuses `flows.<domain>/api/v1/webhooks/<WA-1 flow id>` and every path under it: only ERPNext calls WA-1, over the internal network (T09 review).
+4. ERPNext: `frappe_docker` production compose (base compose + MariaDB and Redis overrides, no bundled Traefik), pinned tag. The `welcome_aboard` repository is scaffolded first (T11), so the custom image `welcome-aboard-erpnext:<tag>` is built once at install from `apps.json` (erpnext + welcome_aboard), and the site is created with both apps (`bench new-site`, `install-app erpnext welcome_aboard`); no stock-image detour. Setup wizard (Company, timezone, currency). Scheduler and queue workers are their own containers. The site's `host_name` is set to `https://erp.<domain>`: a background job builds the "Open in ERPNext" link with `get_url`, which otherwise gives `http://<site>:<port>` (T38).
 5. Dev loop: a clone of `welcome_aboard` on the host is bind-mounted into `backend`, `queue-*` and `scheduler` from day 1, with `developer_mode` on, so DocTypes created in the UI are written as files straight into the app; Workflow, Roles, Notifications, Number Cards and Workspace go out as fixtures. Edit the host clone (VS Code Remote-SSH, or rsync from WSL on save), restart only the affected container, run `bench migrate` when the schema changes. Fixtures and flows are exported and committed once per task. Release: rebuild the image once for submission (T33) and run without the bind mount.
 6. Activepieces: official compose with Postgres and Redis, pinned tag, attached to `proxy`, `AP_FRONTEND_URL=https://flows.<domain>`, telemetry off, webhook timeout set, execution-data retention set.
-7. Internal calls: ERPNext and Activepieces reach each other over the shared Docker network (`http://<activepieces-service>` and `http://frontend:8080` with the site's Host header, verify), not through the public URLs. Only browsers and Telegram go through Caddy.
+7. Internal calls: ERPNext and Activepieces reach each other over the shared Docker network `welcome-aboard`, not through the public URLs. Activepieces calls `http://erpnext:8080` (the `frontend` alias; `FRAPPE_SITE_NAME_HEADER` maps every Host to the site). Only `frontend` and the queue workers are on that network, not the web `backend`, so every call to Activepieces runs in a background job (T38, live). Only browsers and Telegram go through Caddy.
 8. Telegram: create bot, `setWebhook` to WA-2 with `secret_token` and `allowed_updates`.
 
 ### 7.3 Domain and HTTPS
@@ -685,20 +689,22 @@ Outline (scripts go to `deploy/`, idempotent where practical):
 
 | Secret | Lives in | Never in |
 |---|---|---|
-| Telegram bot token | Activepieces connection (encrypted with `AP_ENCRYPTION_KEY`); host `.env` (`TELEGRAM_BOT_TOKEN`, read by `set-telegram-webhook.sh` for `setWebhook`) | ERPNext, git |
+| Telegram bot token | Activepieces connection (encrypted with `AP_ENCRYPTION_KEY`), and in plain text in the Custom API Call steps of the stored flow versions (T09 review); host `.env` (`TELEGRAM_BOT_TOKEN`, read by `set-telegram-webhook.sh` for `setWebhook`) | ERPNext, git |
 | Telegram webhook `secret_token` | WA-2 flow (connection/variable); host `.env` (`TELEGRAM_WEBHOOK_SECRET`, sent with `setWebhook`) | git |
 | ERPNext → AP shared secret | Welcome Aboard Settings (Password field) and WA-1 | git |
-| ERPNext integration API key/secret | Activepieces connection | git |
+| ERPNext integration API key/secret (user `activepieces@welcome-aboard.example`, role WA Integration only) | Activepieces variable `ERPNEXT_API_TOKEN` as `<key>:<secret>` (AP1); host `.env` `ERPNEXT_API_TOKEN`, so the export cleaner can catch it (AP3) | git |
 | `AP_ENCRYPTION_KEY`, `AP_JWT_SECRET`, Postgres password | Activepieces compose `.env` on the host, mode 600 | git |
 | MariaDB root, site admin password, Frappe `encryption_key` | ERPNext compose `.env` and `site_config.json` in the sites volume | git |
 | Reviewer account passwords | Submission message only | git, tracker |
 
 The repo carries `.env.example` with names and comments only. A copy of the critical keys (Frappe `encryption_key`, `AP_ENCRYPTION_KEY`) is kept outside the VM (password manager): without them, backups cannot decrypt stored passwords and connections.
 
+Upstream risk (T09 review, source): Activepieces pieces-common 0.12.5 and telegram-bot 0.9.4 (the latest) set `NODE_TLS_REJECT_UNAUTHORIZED=0` on every HTTP request, for the whole worker process. Outbound HTTPS from the worker is not verified, and the bot token travels in the URL, so whoever can intercept the host's outbound traffic can read it. A flow cannot fix this. Mitigation: a host with a trusted outbound network, ERPNext calls only over the internal network, and a new bot token after the review (T28, T33).
+
 ### 7.5 Backups and recovery
 
 - ERPNext: daily `docker compose exec backend bench --site all backup --with-files` from host cron, plus a manual one before risky migrations; keep 7 days; backup files are copied out of the sites volume.
-- Activepieces: nightly `pg_dump` from the Postgres container, keep 7 days. Flows are also exported as JSON into `activepieces/flows/` in git at the end of each task.
+- Activepieces: nightly `pg_dump` from the Postgres container, keep 7 days. The dump holds the bot token in plain text (7.4), so it is kept like a secret: mode 600, never in git. Flows are also exported as JSON into `activepieces/flows/` in git at the end of each task.
 - Off-site copy and restore drill: **deferred** (Q10). Local backups protect against our own mistakes (a bad migration), not against losing the host.
 
 ### 7.6 Operations
@@ -791,9 +797,9 @@ Tracker conventions:
 | T14 | Roles, permissions, approver resolution, seed | Roles from 2.4 with the role-aware permission hooks; `assign_approver` (including the role rule), `start_round` and `sync_todo` (2.5, 2.10); idempotent seed script for demo users and Employee records with `create_user_permission = 0` (2.4) | Matrix in 2.4 verified by logging in as each role: `manager-a` (Access Manager + Access Approver) sees every request and opens one filed by `employee-a`; demo users have no Employee User Permissions; WA Integration can call only the three methods in 2.4; a manager without Access Approver is never chosen; Appendix A permission items confirmed | T13 | M |
 | T15 | Workflow and transition core | Workflow from 2.3; `validate_transition`, `apply_state_change`, `transition` (2.10); submit validations for an inactive employee or a disabled service (E26) and the duplicate warning (E27) | Desk approve/reject works; the owner never gets Approve through (E6, desk path); decision fields are set only by Approve and Reject; a REST `set_value` of `workflow_state` and a `frappe.client.submit` both pass through `validate_transition` (Resubmit after `needed_by` refused; the submit gets an approver and a round); E26 and E27 shown; Appendix A workflow items confirmed | T14 | M |
 | T38 | Plan change: walking skeleton | The thinnest live path (CLAUDE.md, walking skeleton): Telegram Link DocType (moved from T16; the demo row is entered by the admin) → on submit an after-commit job renders the message with `welcome_aboard.core` and calls WA-1 directly (no outbox, no retries) → press → WA-2 → minimal `decide_access_request` (presser via Telegram Link, lock, current-approver check, `transition`) → the message is edited the same direct way. T17 and T19 replace the direct calls and harden them | On live: a request submitted as `employee-a` reaches `manager-a`'s Telegram; Approve and Reject set the state, the history shows `manager-a`, the message loses its buttons | T09, T15 | M |
-| T16 | Telegram linking | Connect button, token in cache, `link_telegram` (private chats only), WA-2 `/start` branch wired | Linking works end to end through the bot; E25 and E37 closed; re-linking to another account drops the old chat's rows and sends fresh messages | T09, T14, T38 | M |
+| T16 | Telegram linking | Connect button, token in cache, `link_telegram` (private chats only), WA-2 `/start` branch wired | Linking works end to end through the bot; E25 and E37 closed; re-linking to another account replaces the link | T09, T14, T38 | M |
 | **P4** | **Integration** | | | | |
-| T17 | Outbox and `sync_messages` | Outbox DocType, `request_sync` and `sync_messages`, delivery worker with per-row claims and render at delivery (replaces T38's direct calls), message template, scheduler pass, error classification (3.2), Notification fixtures (2.9), `telegram_status` | Submit creates exactly one Sent row with `message_id`; a decision during a slow first send still ends with the final text; AP stopped with several rows due → retries without duplicates, then Failed and a notification; linking later sends the pending messages (E8, E9, E13, E23, E24) | T09, T15, T16, T38 | L |
+| T17 | Outbox and `sync_messages` | Outbox DocType, `request_sync` and `sync_messages`, delivery worker with per-row claims and render at delivery (replaces T38's direct calls), message template, scheduler pass, error classification (3.2), Notification fixtures (2.9), `telegram_status` | Submit creates exactly one Sent row with `message_id`; a decision during a slow first send still ends with the final text; AP stopped with several rows due → retries without duplicates, then Failed and a notification; linking later sends the pending messages; re-linking to another account drops the old chat's rows and sends fresh messages (E8, E9, E13, E23, E24) | T09, T15, T16, T38 | L |
 | T19 | Decision API | Inbound pipeline and `decide_access_request` (2.10, 3.5), grown from T38's minimal version: locate by the pressed message, lock first, authorize before the `outdated` check, savepoint around `apply_workflow` | One script (`bench execute` or curl) drives every result code on the live site, including a stranger pressing a decided request and forged callback data naming another request (`not_allowed`, no status in the toast); its output is the evidence reused in P5 | T15, T16, T38 | M |
 | T20 | Flow WA-2 complete | Decide branch with toast, unavailable branch with the admin alert for every non-2xx or unknown answer (3.3), exported to git | All codes from 3.4 reachable from Telegram; stopping ERPNext and revoking the API key each give the toast and an admin alert | T09, T19 | S |
 | T21 | Happy path end to end | Live Approve and Reject runs | Reviewer script steps for Approve and Reject pass on live; history shows the real approver; the message is updated through the outbox | T17, T20 | S |
@@ -832,7 +838,7 @@ Everything else is decided; see the Decision log.
 | # | Question | Why it matters | Default if no answer |
 |---|---|---|---|
 | Q3 | Until when must the system stay live (interview date)? | Host lifetime, freeze | At least two weeks after submission |
-| Q4 | Host: owner's server or Google Cloud; then public IPv4 and SSH access (7.0) | Blocks T02 and the submission; until then the stack runs locally (Decision log: Local) | — (hard requirement) |
+| Q4 | The owner's server is chosen and deployed by hand (Decision log: Host, Deploy); still to check on it: ports 80/443 free, size (7.1), outbound access (7.0) | Blocks T02 and the submission; until then the stack runs locally (Decision log: Local) | — (hard requirement) |
 
 ---
 
@@ -847,7 +853,7 @@ ERPNext / Frappe (T13–T17):
 - The desk's `amend_doc` copies No Copy fields (`create_new.js`; reported by the P3 reviewer, not checked). Submit resets the round and decision fields anyway (2.2).
 - The role-based Workflow Action list does not show an approver other people's requests (T24).
 
-Confirmed on the pinned version (Frappe v15.130.0, ERPNext v15.128.0) on 2026-12-05 and 2026-12-06 (T12–T15):
+Confirmed on the pinned version (Frappe v15.130.0, ERPNext v15.128.0) on 2026-12-05 and 2026-12-06 (T12–T16, T38):
 
 - Allow on Submit + read-only + permlevel fields: the owner cannot change them through the REST API. Values a requester sends for permlevel 1 and 2 fields are reset silently, on create and after submit; a field without Allow on Submit gets 417 UpdateAfterSubmitError (live).
 - `validate_higher_perm_levels` runs before the `before_*` methods in both `Document._save` and `insert` (source).
@@ -859,7 +865,7 @@ Confirmed on the pinned version (Frappe v15.130.0, ERPNext v15.128.0) on 2026-12
 - Employee `create_user_permission` defaults to 1 and adds Employee and Company User Permissions; unticking it removes them (live).
 - `assign_to.add` re-reads the stored document and shares it only when the assignee has no access (source); assigning a pending request to its approver created no DocShare (live).
 - The WA Integration user gets 403 on Access Request, Access Service, Employee and the Settings (live). That it may call only its three methods is checked in T16 and T19.
-- Allow Self Approval off does **not** hide Approve from the document owner in the desk: `get_transitions` ignores it and offers Approve to an owner who holds Access Approver; `apply_workflow` then refuses with "Self approval is not allowed", and `validate_transition` refuses it on every REST path (live).
+- Allow Self Approval off: the server's `get_transitions` ignores it and lists Approve for an owner who holds Access Approver; `apply_workflow` then refuses with "Self approval is not allowed", and `validate_transition` refuses it on every REST path (live, through the API). The desk hides such a transition from the owner, Administrator excepted (`form/workflow.js` `has_approval_access`, source; reported by the P3 walkthrough).
 - The desk's workflow buttons call `frappe.model.workflow.apply_workflow` (source); the T15 checks called the same endpoint (live).
 - Role-level read and write are **not** enough for `apply_workflow`: saving a submitted document checks the `submit` permission, so Access Approver holds Submit (2.4). With it, an approver-only user approves their own assigned request and gets 403 from the permission hook on others (live; 417 from `validate_transition` before the P3 review).
 - `apply_workflow` under `frappe.set_user` records the approver as the actor: after `transition` run as `manager-a`, `modified_by` and the last Version owner are `manager-a` (live).
@@ -868,6 +874,9 @@ Confirmed on the pinned version (Frappe v15.130.0, ERPNext v15.128.0) on 2026-12
 - On cancel, v15 skips `_validate` and `validate_update_after_submit` (`document.py` 526–541), so `PUT {docstatus: 2, justification: …}` stored unvalidated text until the controller called `validate_update_after_submit()` itself (source; live).
 - `run_workflow_transition` reloads the document with `load_from_db`; Select fields without a default start as "" (`_set_defaults` uses `new_doc(as_dict=True)`) (source).
 - On a plain save, `validate_workflow` checks only role and condition; on a submit outside `apply_workflow` the first submitted state is set after `before_submit`; Cancel skips `validate_workflow`. Handled: a REST submit gets Pending Approval, an approver and round 1; a REST `set_value` of `workflow_state` passes `validate_transition`; a REST cancel gets Cancelled from `before_cancel` (live).
+- `decide_access_request` called over REST as the WA Integration user reaches `done`, `outdated`, `not_allowed` and `not_linked`; after `done` the state, `decided_by` and the channel are set and the last Version is owned by the presser; a requester gets 403 and GET is refused (T38, live, 27 checks). A missing request is `not_allowed`: `DoesNotExistError` is a `ValidationError` inside `transition` (live).
+- A DocPerm row added through the DocType form turns most rights on by default, so each right is set explicitly (T16, live).
+- Deleting the latest document lowers its naming series (`naming.revert_series_if_last`, called from `delete_doc`), so the next document reuses the name (source; R2).
 
 Read in the `version-15` source on 2026-12-04, to confirm on the pinned version (T13–T15, T25):
 
@@ -896,7 +905,6 @@ frappe_docker (T04):
 - Bind-mounting the app source over the installed app in `backend`, `queue-*` and `scheduler` makes Python changes live after a restart; `developer_mode` writes UI-created DocTypes into the bind-mounted app.
 - `bench` commands through `docker compose exec backend` (migrate, backup, console, execute) on the pinned version.
 - Running the stack behind an external reverse proxy (Caddy) instead of the bundled Traefik override.
-- Internal calls between ERPNext and Activepieces over the Docker network (Host header or site name for ERPNext).
 
 Activepieces, still open:
 
@@ -908,13 +916,15 @@ Activepieces, confirmed on 0.94.0-hotfix.1 Community Edition (webhook piece 0.1.
 
 - `/sync` and Return Response: the caller waits for Return Response (JSON, status 200 by default, Flow Execution Stop); request headers and body are in the trigger output; a body token runs as JavaScript in the engine (live).
 - Catch Webhook Header Auth compares the header with a project Variable (encrypted). A wrong or missing secret: an async caller still gets 200 `{}` and no run is created, only a worker warning, despite the piece description; a `/sync` caller gets 500 at once and a failed run (live).
-- Telegram piece: no inline keyboard, so WA-1 uses Custom API Call for `sendMessage` and `editMessageText`; `answerCallbackQuery` is native with `show_alert`; the piece's trigger calls `setWebhook` itself (source), so WA-2 uses Catch Webhook (live: `callback_query` arrives through our `setWebhook`). Custom API Call keeps the base URL with the bot token in the step settings, so it is in every export.
+- Telegram piece: WA-1 uses Custom API Call for `sendMessage` and `editMessageText` (AP2; the piece's own send and edit actions also accept `reply_markup` in 0.9.4, T09 review); `answerCallbackQuery` is native with `show_alert`; the piece's trigger calls `setWebhook` itself (source), so WA-2 uses Catch Webhook (live: `callback_query` arrives through our `setWebhook`). Custom API Call keeps the base URL with the bot token in the step settings, so it is in every export.
 - Custom API Call "Return Error as Output" returns `{response: {status, body}}` instead of throwing; step-level "continue on failure" exists; Router works in the Community Edition (first match, then Otherwise) (live).
 - The Community Edition has no failed-run alerts, so the admin chat alert (3.3) stays.
 - Export from the flow menu works and strips sample data (live).
 - No project roles, custom roles, team projects or API keys in the Community Edition; sign-up after the first user is by invitation only (plan flags and UI source).
 - `AP_EXECUTION_DATA_RETENTION_DAYS`, `AP_WEBHOOK_TIMEOUT_SECONDS` and `AP_TELEMETRY_ENABLED` are valid setting names (the app's system validator); the first two show in the platform flags.
 - Run inputs and sample data keep the request headers, so anyone with Activepieces access can read the Telegram secret header (T28).
+- pieces-common 0.12.5 and telegram-bot 0.9.4 set `NODE_TLS_REJECT_UNAUTHORIZED=0` on every HTTP request, process-wide (source, T09 review; 7.4).
+- The stored flow versions keep the bot token in plain text in the Custom API Call URL (database rows counted, not printed; T09 review), so an Activepieces database dump is secret material (7.4, 7.5).
 
 Telegram, still open:
 
