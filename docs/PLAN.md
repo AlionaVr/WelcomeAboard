@@ -41,6 +41,10 @@ How to read this document:
 | Q10 | Off-site backups deferred: keep the version simple. Only local scheduled backups on the host; off-site copy and restore drill are out of scope for now | 2026-12-03 | Owner |
 | Q13 | External uptime check on a free tier (UptimeRobot or similar) | 2026-12-03 | Obvious default |
 | F10 | Key-only SSH (`PasswordAuthentication no`) + fail2ban, because the host is ours (owner's server or Google Cloud) | 2026-12-03 | Obvious default after the host change |
+| AP1 | Activepieces secrets live in project Variables and are referenced by name (`{{variables['NAME']}}`); both flows check their caller with Catch Webhook Header Auth (WA-1: `X-WA-Secret`, WA-2: Telegram's secret token header) | 2026-12-06 | Technical default (T09) |
+| AP2 | WA-1 returns Telegram's raw JSON through `/sync`: Custom API Call with "Return Error as Output", one Return Response per branch (3.2) | 2026-12-06 | Technical default (T09) |
+| AP3 | Flow exports go through `deploy/activepieces/save-flow-export.sh`, because the Telegram piece copies the bot token into every export | 2026-12-06 | Technical default (T09) |
+| AP4 | Reviewers get the Activepieces admin login: the Community Edition has no project roles (7.7) | 2026-12-06 | Forced by the edition (T09) |
 
 ---
 
@@ -123,7 +127,7 @@ flowchart LR
 | D8 | User presses Start via deep link | Telegram → AP → ERPNext | `/start <token>`, Telegram user id, chat id, chat type, username | As D3/D4 |
 | D9 | Approver replies to a rejected message with a reason (Q7) | Telegram → AP (WA-2) → ERPNext | chat id, replied message id, Telegram user id, text | As D3/D4 |
 
-Data minimization: Telegram is an external service, so messages contain name, designation, services and deadline only. No emails, phones or free-form HR data. Activepieces keeps run logs with payloads; retention is limited by configuration (`AP_EXECUTION_DATA_RETENTION_DAYS`, verify).
+Data minimization: Telegram is an external service, so messages contain name, designation, services and deadline only. No emails, phones or free-form HR data. Activepieces keeps run logs with payloads; retention is limited by configuration (`AP_EXECUTION_DATA_RETENTION_DAYS`, a valid setting, T09).
 
 ### 1.4 Sequences
 
@@ -412,27 +416,28 @@ The decide API records a pressed message that has no outbox row (an orphan dupli
 ### 3.1 Bot
 
 - Created in BotFather, name "Welcome Aboard", commands: `/start`, `/help`, `/status` (optional).
-- Bot webhook points at flow WA-2 with `secret_token` and `allowed_updates = ["message", "callback_query"]`. A bot has only **one** webhook, so all inbound updates go through one flow with a router. If the Activepieces Telegram trigger registers its own webhook, only one flow may use it (verify).
-- The token lives in the Activepieces connection and, as `TELEGRAM_BOT_TOKEN`, in the host `.env`, which `deploy/activepieces/set-telegram-webhook.sh` reads to call `setWebhook` (Decision log: Tunnel). ERPNext and git never hold it.
+- Bot webhook points at flow WA-2 with `secret_token` and `allowed_updates = ["message", "callback_query"]`. A bot has only **one** webhook, so all inbound updates go through one flow with a router. The Activepieces Telegram trigger calls `setWebhook` itself with its own secret and URL (piece source), so WA-2 uses the generic Catch Webhook trigger and our own `setWebhook` (T09).
+- The token lives in the Activepieces connection and, as `TELEGRAM_BOT_TOKEN`, in the host `.env`, which `deploy/activepieces/set-telegram-webhook.sh` reads to call `setWebhook` (Decision log: Tunnel). ERPNext and git never hold it. The Telegram piece also stores the base URL with the token in every Custom API Call step, so each flow export carries it; `deploy/activepieces/save-flow-export.sh` replaces every secrets-file value and refuses to write the export if one is left (AP3).
 
 ### 3.2 Flow WA-1 "Outbound" (ERPNext → Telegram)
 
-1. Trigger: Webhook (sync). Authentication by header: the trigger's built-in webhook authentication if the pinned Activepieces version has it, otherwise a check step (verify in T09). Wrong secret → 401.
-2. Router by `op`:
+1. Trigger: Catch Webhook, called on `/sync`, with Header Auth on `X-WA-Secret` against the Variable `WA1_WEBHOOK_SECRET`. A wrong or missing secret gets HTTP 500 `{"message":"The flow has failed and there is no response returned"}` at once and a failed run "Webhook authentication failed", not 401 (T09, live).
+2. Router by `op`; both branches are Custom API Calls whose JSON body is ERPNext's `telegram` object as is (the Telegram piece has no inline keyboard), with "Return Error as Output" on. An unknown `op` returns `{ok: false, error_code: 400}`:
    - `send`: `sendMessage(chat_id, text, parse_mode=HTML, reply_markup=inline_keyboard, reply_to_message_id?)`.
    - `edit`: `editMessageText(chat_id, message_id, text, parse_mode=HTML, reply_markup)`. Same parse mode as `send`; without it the escaped text (E24) shows literally.
-3. Return Response: Telegram's JSON as is. ERPNext reads `result.message_id` on success and `error_code`, `description`, `parameters.retry_after` on failure (paths checked in T09). No body on timeout.
+3. Return Response: Telegram's JSON as is, one per branch. Its body `{{step.output.body ?? step.output.response?.body}}` runs as JavaScript in the engine, so one field returns Telegram's body on success and on error (T09, live). ERPNext reads `result.message_id` on success and `error_code`, `description`, `parameters.retry_after` on failure. No body on timeout; a network error to Telegram makes Return Response fail, and the caller gets 500 (source).
 
-The flow has no business branches. ERPNext classifies the result: "message is not modified" → Sent; 429 → retry after `retry_after`; 5xx or timeout → retry with backoff; 403 (bot blocked) or "chat not found" → Failed (E12); any other 400 → Failed with the description (E24).
+The flow has no business branches. ERPNext classifies the result: "message is not modified" → Sent; 429 → retry after `retry_after`; 5xx or timeout → retry with backoff; 403 (bot blocked) or "chat not found" → Failed (E12); any other 400 → Failed with the description (E24). A WA-1 auth failure is a 500 without `ok`, so a wrong secret is retried until the attempts run out, then Failed with the admin notification (2.9).
 
 ### 3.3 Flow WA-2 "Telegram inbound" (Telegram → ERPNext)
 
-1. Trigger: Webhook (async: Telegram gets 200 immediately, so it does not redeliver). Header authentication on `X-Telegram-Bot-Api-Secret-Token`, built in or as a check step, as in WA-1.
+1. Trigger: Catch Webhook (async: Telegram gets 200 immediately, so it does not redeliver), with Header Auth on `X-Telegram-Bot-Api-Secret-Token` against the Variable `TELEGRAM_WEBHOOK_SECRET`. A wrong or missing secret still gets 200 `{}` and creates no run, only a worker warning (T09, live).
 2. Router:
    - `callback_query` with `wa|…` data → `decide_access_request` → `answerCallbackQuery(toast, show_alert)`. Failures of `answerCallbackQuery` ("query is too old") are ignored. The message itself is updated by ERPNext through the outbox (2.10).
    - ERPNext call fails: timeout, connection refused, any non-2xx status (5xx; 401/403 for a revoked key, E22; 417 for an uncaught validation error), or a 2xx body without a known `code` → `answerCallbackQuery("Welcome Aboard is temporarily unavailable. Nothing was changed, please press again in a minute.", show_alert=true)`. Buttons stay. Then a short alert with the HTTP status goes to the admin's Telegram chat (`ADMIN_CHAT_ID` flow variable), so a down ERPNext (E7) or a revoked API key (E22) does not go unnoticed.
    - `message` with `/start <token>` → `link_telegram` (with `chat.type`) → reply with the result. ERPNext call failures take the same branch as above, with a reply instead of a toast.
    - `message` that is a **reply to a bot message** (`reply_to_message.message_id` present) → `add_decision_reason(chat_id, message_id, telegram_user_id, text)` → reply "Reason saved" or the refusal text (Q7, E31, E32).
+   - `callback_query` with other data → `answerCallbackQuery` without text (T20: in the T09 skeleton it falls into the help branch and fails, because a callback has no `message.chat.id` there).
    - `/start` without token, `/help`, anything else → static help text with the ERPNext link.
 3. Telegram already got 200 from the async trigger, so a run's result never causes redelivery. Business outcomes end green; the unavailable branch ends the run as failed after the toast and the alert, so it also stands out in run history.
 
@@ -524,7 +529,7 @@ Edge-case tasks (P5) therefore mostly demonstrate a case on the live system and 
 | E2 | **Two concurrent presses: Approve and Reject** almost at once | Same as E1 | First committed wins; the second gets `outdated` with who and when |
 | E3 | **Old message**: request already decided, cancelled, expired | State is final | `outdated` toast with the real state; the pressed message is re-rendered to the final text (also repairs an edit that failed earlier) |
 | E4 | **Old message from an earlier round** (request reassigned or resubmitted) | `round` in callback ≠ current round | `outdated`; the old message shows "Reassigned to …" |
-| E5 | **Wrong person presses** (forwarded message, shared device, group chat) | `from.id` not linked, or linked to a user ≠ approver | `not_linked` / `not_allowed`, checked before anything else, so the toast reveals nothing about the request; nothing changes; attempt logged as a comment; message not touched |
+| E5 | **Wrong person presses** (shared device, group chat; a forwarded copy loses its buttons, T09) | `from.id` not linked, or linked to a user ≠ approver | `not_linked` / `not_allowed`, checked before anything else, so the toast reveals nothing about the request; nothing changes; attempt logged as a comment; message not touched |
 | E6 | **Self-approval** via desk, API or Telegram | The layers in 2.6 | The request is never routed to its owner or beneficiary; `validate_transition` refuses any attempt, which is logged |
 | E7 | **ERPNext down** when the button is pressed | AP HTTP call fails or times out | AP answers "temporarily unavailable, nothing changed"; buttons stay; approver presses again later. The admin chat gets an alert and the run is marked failed (3.3); the uptime check also fires |
 | E8 | **ERPNext down / workers stopped** when the request is submitted | Outbox row stays Queued past `next_attempt_at` | Scheduler retries; the delivery-problems card counts Queued and Sending rows past `next_attempt_at` (section 5). A stopped scheduler is not noticed inside ERPNext: that is the stretch health job (T37); until then the runbook checks it |
@@ -539,7 +544,7 @@ Edge-case tasks (P5) therefore mostly demonstrate a case on the live system and 
 | E17 | **Request changed after sending** | Not possible: submitted docs are locked | Change = Cancel + Amend (Amend permission If Owner; internal fields are No Copy, 2.2), which creates a new document and a new message. Submitting the amendment also syncs the original, whose message then shows "Cancelled, replaced by ACR-…-1" |
 | E18 | **Decided in ERPNext desk** while the Telegram message is open | Workflow transition with channel ERPNext | The message shows "Approved in ERPNext by …" |
 | E19 | **Approver changes** (left, on leave, wrong person) | Admin uses Reassign; approver user disabled | `start_round` with the new approver: new round, the ToDo moves to the new approver, the old message shows "Reassigned to …", a new message goes out; `validate_transition` refuses disabled users |
-| E20 | **Forged request to Activepieces webhooks** | Missing or wrong secret header | WA-1: 401. WA-2: Telegram secret_token mismatch, stop. Secrets are long random values, rotatable |
+| E20 | **Forged request to Activepieces webhooks** | Missing or wrong secret header | WA-1: HTTP 500 and a failed run, nothing sent. WA-2: 200 to the caller and no run (3.2, 3.3). Secrets are long random values, rotatable |
 | E21 | **Forged callback data** from a modified client | Data does not match an existing request/round/action, or presser not authorized | Validation in ERPNext; callback data carries no authority. The request is taken from the pressed message's outbox row, so data naming another request gets `not_allowed`. A presser who is not the approver gets `not_allowed` before the request's state is read into the answer |
 | E22 | **Integration API key revoked or wrong** | 401/403 from ERPNext | Treated like E7 for the user; the admin chat gets an alert with the 401/403 status (3.3); admin fixes the connection |
 | E23 | **Notification sent before the transaction committed** (or rolled back after) | — (prevention) | Outbox job enqueued with `enqueue_after_commit`, so AP never sees an uncommitted request |
@@ -722,7 +727,7 @@ The system "works for reviewers" when a stranger with only the submission messag
 | Activepieces login | Activepieces | See below | Flows and run history |
 | Server | SSH | Key-based access on request | Only if the reviewer wants it |
 
-Activepieces: the Community Edition may not support extra users with limited rights (verify in T09). Fallback: hand over the admin login. Flows are exported to git and Postgres is backed up nightly, so an accidental edit is restored in minutes (runbook).
+Activepieces: the Community Edition has no project roles or custom roles, and sign-up after the first user is by invitation only (T09, from the plan flags and UI source), so reviewers get the admin login (AP4). Flows are exported to git and Postgres is backed up nightly, so an accidental edit is restored in minutes (runbook).
 
 **3. Telegram onboarding (the non-obvious step).** The reviewer receives the approval in their own Telegram, so before the first request two things must be true: the reviewer has pressed Start in the bot (a bot cannot message a user who never did), and ERPNext knows this Telegram account belongs to `manager-a` (needed to check who pressed the button). One action does both: log in as `manager-a` → **Connect Telegram** → the bot opens → Start → the bot replies "Linked to manager-a". The README makes this step 0. If a reviewer skips it and creates a request first, the request form shows "Approver has not connected Telegram", and the message arrives as soon as the approver connects (E13).
 
@@ -887,22 +892,34 @@ frappe_docker (T04):
 - Running the stack behind an external reverse proxy (Caddy) instead of the bundled Traefik override.
 - Internal calls between ERPNext and Activepieces over the Docker network (Host header or site name for ERPNext).
 
-Activepieces (T09):
+Activepieces, still open:
 
-- Webhook trigger sync mode (`/sync`) and the "Return Response" step; request headers accessible in the flow.
-- Built-in webhook authentication (header auth) and what the caller gets when the header is wrong.
-- Telegram piece: inline keyboard support, `answerCallbackQuery` and `editMessageText` (natively or through Custom API Call); whether its trigger registers the bot webhook itself and receives `callback_query`.
-- Step-level "continue on failure" and retries: the HTTP step must return Telegram's error body (WA-1) and ERPNext's status (WA-2) instead of throwing; Router step in the community edition.
-- Whether the Community Edition can alert on failed runs; if not, the explicit alert to the admin chat (3.3) stays the mechanism.
-- Flow export/import as JSON.
-- Community edition: can we create a separate reviewer account with access to the flows, or only share the admin login?
-- Setting names: `AP_EXECUTION_DATA_RETENTION_DAYS`, `AP_WEBHOOK_TIMEOUT_SECONDS`, `AP_TELEMETRY_ENABLED`.
+- Importing the exported flows on a fresh instance (T33). Exports name the Telegram connection by its internal id, so after an import each Telegram step needs the connection picked again.
+- A network error to Telegram in WA-1 makes Return Response fail and the caller get 500 (source, not tested).
+- No limited reviewer account (AP4) comes from the plan flags and the UI source, not from a try end to end.
 
-Telegram (T09):
+Activepieces, confirmed on 0.94.0-hotfix.1 Community Edition (webhook piece 0.1.45, telegram-bot piece 0.9.4) on 2026-12-05 and 2026-12-06 (T09):
 
-- `secret_token` header delivered on every update; `allowed_updates` respected.
-- Behaviour of inline buttons on forwarded messages (callbacks carry the presser's `from.id`).
-- Editing old bot messages has no time limit (deleting does, so we never delete).
+- `/sync` and Return Response: the caller waits for Return Response (JSON, status 200 by default, Flow Execution Stop); request headers and body are in the trigger output; a body token runs as JavaScript in the engine (live).
+- Catch Webhook Header Auth compares the header with a project Variable (encrypted). A wrong or missing secret: an async caller still gets 200 `{}` and no run is created, only a worker warning, despite the piece description; a `/sync` caller gets 500 at once and a failed run (live).
+- Telegram piece: no inline keyboard, so WA-1 uses Custom API Call for `sendMessage` and `editMessageText`; `answerCallbackQuery` is native with `show_alert`; the piece's trigger calls `setWebhook` itself (source), so WA-2 uses Catch Webhook (live: `callback_query` arrives through our `setWebhook`). Custom API Call keeps the base URL with the bot token in the step settings, so it is in every export.
+- Custom API Call "Return Error as Output" returns `{response: {status, body}}` instead of throwing; step-level "continue on failure" exists; Router works in the Community Edition (first match, then Otherwise) (live).
+- The Community Edition has no failed-run alerts, so the admin chat alert (3.3) stays.
+- Export from the flow menu works and strips sample data (live).
+- No project roles, custom roles, team projects or API keys in the Community Edition; sign-up after the first user is by invitation only (plan flags and UI source).
+- `AP_EXECUTION_DATA_RETENTION_DAYS`, `AP_WEBHOOK_TIMEOUT_SECONDS` and `AP_TELEMETRY_ENABLED` are valid setting names (the app's system validator); the first two show in the platform flags.
+- Run inputs and sample data keep the request headers, so anyone with Activepieces access can read the Telegram secret header (T28).
+
+Telegram, still open:
+
+- Editing a bot message older than 48 hours: the Bot API docs limit only business messages not sent by the bot (deleting is limited to 48 hours, so we never delete); not tried on an old message.
+
+Telegram, confirmed on 2026-12-05 and 2026-12-06 (T09):
+
+- `secret_token` arrives as `X-Telegram-Bot-Api-Secret-Token` on every update; `allowed_updates` (message, callback_query) is respected (live, `getWebhookInfo`).
+- A copy forwarded to Saved Messages loses its callback buttons (owner's client), so it cannot be pressed. A double press on the original reaches WA-2 twice with different callback query ids; `from.id` is the presser (live).
+- The same edit twice gets 400 "message is not modified" (live; delivery treats it as Sent).
+- An inline URL button to `http://erp.localhost:8000/app/access-request/…` is accepted, so the template keeps the URL button locally (live).
 
 ## Appendix B. Repository layout
 
