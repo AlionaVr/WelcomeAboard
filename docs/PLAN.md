@@ -855,6 +855,7 @@ Confirmed in the image (ERPNext v15.128.0, Frappe v15.130.0) on 2026-12-04 (T07)
 - Completed needs every Depends On task Completed or Cancelled and asks for Completed On.
 - Task has no Track Changes by default; T07 turns it on so status moves show in the timeline.
 - A read-only user still sees every module's workspace unless its other modules are blocked.
+- Read on a Task is enough to assign it (Add to ToDo) and to comment on it (`assign_to.add` and `add_comment` check read); tags and saves are refused. The owner keeps this for the tracker reviewer: task data stays protected and the traces carry the reviewer's name (2026-12-05).
 
 frappe_docker (T04):
 
