@@ -326,7 +326,7 @@ Share is off for every role except Access Admin, on Access Request and Access Se
 
 Approver visibility. Frappe's `has_permission` hook can only deny, never grant, and `permission_query_conditions` applies to every user whatever their other roles, Administrator included (v15 source). So the rights come from roles and the hooks only narrow them, depending on the user's roles: no condition for Access Manager and Access Admin; `owner = user OR approver = user` for everyone else. A DocShare grants read even when the hook denies (v15 source), so the app never creates shares (`sync_todo`, 2.10). `manager-a` (Access Manager + Access Approver) therefore sees all requests, and an approver without Access Manager sees only the requests they filed or must decide. An Assignment Rule is not used: it does not move an open assignment when `approver` changes on Reassign (verify), and the share it creates would leave the old approver with access. The approver's ToDo ("Awaiting My Decision") is added and removed through Frappe's standard assign-to API after the request is written, and closed when the request leaves Pending (2.10).
 
-Employee user permissions. ERPNext's Employee has `create_user_permission` on by default: saving an Employee with a `user_id` adds User Permissions that limit the user to links to their own Employee and Company, in every DocType (v15 source). Access Request links Employee, so `manager-a` would see only requests about themselves. The seed script (T14) creates Employees with `create_user_permission = 0` and deletes such User Permissions where they already exist.
+Employee user permissions. ERPNext's Employee has `create_user_permission` on by default: saving an Employee with a `user_id` adds User Permissions that limit the user to links to their own Employee and Company, in every DocType (confirmed live in T14). Access Request links Employee, so `manager-a` would see only requests about themselves. The seed script (T14) creates Employees with `create_user_permission = 0` and deletes such User Permissions where they already exist. Saving an Employee with a `user_id` also gives that user the Employee role (`employee.update_user`), so demo users have it; it grants nothing on our DocTypes.
 
 Field permlevels: see 2.2.
 
@@ -340,7 +340,7 @@ Field permlevels: see 2.2.
 | B. Per-service owner (`Access Service.approver`) | Realistic for IT ("GitLab owner approves GitLab") | A request with several services needs several decisions or splitting: conflicts with one-button UX |
 | C. Anyone with role Access Approver (group chat or broadcast) | Simplest routing | "Wrong person pressed" becomes the normal case; weak accountability |
 
-**Decision (2026-12-03): A** with a Settings fallback. Rules on submit: approver ≠ owner, approver ≠ the employee's own user, approver user enabled and holding the Access Approver role (without it the workflow offers them no buttons). If the line manager fails a rule (for example the manager files for themselves), use the fallback; if that fails too, block submit with a clear message.
+**Decision (2026-12-03): A** with a Settings fallback. Rules on submit: approver ≠ owner, approver ≠ the employee's own user, approver user enabled and holding the Access Approver role (without it the workflow offers them no buttons). If the line manager fails a rule (for example the manager files for themselves), use the fallback; if that fails too, block submit with a message that gives the reason for each (for example "Line manager: … does not have the Access Approver role. Default approver: not set"). Settings refuse a default approver who cannot approve, and a zero approval timeout.
 
 **Delegation (Q8b, stretch T36).** After the line manager is found, ERPNext checks for an active Approver Delegation covering today. If there is one, the delegate becomes the approver, provided the delegate passes the same rules; otherwise the fallback approver is used. Only one level is followed (a delegate's own delegation is ignored), so chains and cycles are impossible. Overlapping delegations for one approver are rejected on save. An approver creates delegations for themselves; Access Admin can create them for anyone. When a delegation starts (on save if it starts today, otherwise by the daily job), the approver's Pending requests are reassigned to the delegate through `start_round` (2.10). When it ends, requests stay with the delegate; new requests go to the approver again.
 
@@ -396,6 +396,8 @@ Most edge cases in section 4 are closed by these mechanisms in the app, not by p
 | `sync_messages(request)` | Decides which Telegram messages should exist; renders nothing. Every row with a `message_id`, except Dropped ones, goes back to Queued for a re-render. A row that is Sending gets `resync` instead, with or without a `message_id`: a first send may be in flight, so a Sending row is never Dropped. If the request is Pending and the current round has no live row (Waiting for Link, Queued, Sending, Sent) for the approver's current chat, it adds one, as Waiting for Link when the approver is not linked. Once the request is no longer Pending, rows that never got a `message_id` and are not Sending become Dropped | `request_sync` |
 | Delivery worker | Works one row at a time: claims the next due row in its own short transaction (`SELECT … FOR UPDATE SKIP LOCKED LIMIT 1`; status Sending, `next_attempt_at` = now + lease) and commits before the HTTP call. Each call has an HTTP client timeout longer than the Activepieces webhook timeout and shorter than the lease, so a lease never expires while its call can still run. Then it renders the current state, drops a send whose round is no longer current or whose request is no longer Pending, skips an edit whose `rendered_hash` is unchanged and calls WA-1 (send without `message_id`, edit with it). After the call it re-reads the row under lock, stores the `message_id` and the result (3.2), and puts a row with `resync` back to Queued, now as an edit of the current state | After-commit job for new work; a scheduler pass every minute for due rows and expired leases |
 | Inbound pipeline | `resolve_presser` (Telegram id → user, else `not_linked`) → inside `transition`'s lock: `locate` (a press by its message: the outbox row with that chat id and message id names the request, and callback data supplies only round and action; a request name in the data that differs from the row's is `not_allowed`. A message without a row, an orphan (E15), is located by the callback data. A reply is located by chat id + message id), `authorize` (the current approver, or the user the located row was sent to; for an orphan only the current approver in their linked chat; else `not_allowed`), then the round and state check (`outdated`) → act. A refusal is logged as an Info comment | `decide_access_request` (action: decide), `add_decision_reason` (action: reason; same lock; authorized is `decided_by` of a Rejected request) |
+
+Until the Workflow exists (T15), `start_round` runs from `before_submit`, and `sync_todo` from `on_submit`, `on_update_after_submit` and `on_cancel`. "Pending" means docstatus 1 and `workflow_state` = Pending Approval. The Workflow State record "Pending Approval" does not exist yet: T15 must create it (fixture or seed).
 
 The decide API records a pressed message that has no outbox row (an orphan duplicate whose `message_id` was never learned, E15) only when the presser is the current approver and the chat is their linked chat; `sync_messages` keeps it up to date from then on. After `outdated`, only an authorized presser's message is re-rendered.
 
@@ -706,7 +708,7 @@ The system "works for reviewers" when a stranger with only the submission messag
 
 **1. Reachable.** Two HTTPS URLs with valid certificates (7.3) and the bot link `t.me/<bot>`. No browser warnings, no ports in URLs. Valid TLS is also a hard requirement for Telegram webhooks.
 
-**2. Accounts.** Created by an idempotent seed script (written in T14, re-run in T32). Passwords only in the submission message, never in the public repo.
+**2. Accounts.** Created by an idempotent seed script (written in T14, re-run in T32): `bench --site <site> execute welcome_aboard.demo.seed`, sets A and B by default. It creates `<login>@welcome-aboard.example` with user name `<login>` and turns on "Allow Login using User Name" in System Settings, so reviewers type `manager-a`. The managers get Tracker Reader when the role exists (T07). A rerun prints "nothing to change" or repairs drift: a disabled user, a missing role, a ticked `create_user_permission`. The seed sets no passwords: the owner sets each with `docker exec -it erpnext-backend-1 bench --site <site> set-password <email>`, which prompts. Passwords only in the submission message, never in the public repo.
 
 | Login | System | Roles | Used for |
 |---|---|---|---|
@@ -829,28 +831,32 @@ ERPNext / Frappe (T13–T17):
 
 - Workflow Transition "Allow Self Approval" off also hides the buttons from the document owner in the desk (`apply_workflow` refuses them, v15 source).
 - The desk's workflow buttons go through `apply_workflow`.
-- Server-side writes to permlevel-1 fields in `before_submit` / `before_update_after_submit` survive a save by a user without permlevel-1 write (the order is confirmed in source, see below; live check in T15).
+- Server-side writes to permlevel-1 fields in `before_update_after_submit` (Resubmit) survive a save by a user without permlevel-1 write (the submit path is confirmed, see below; live check in T15).
 - `frappe.db.before_commit` / `after_commit` callbacks (or `enqueue_after_commit`) on the installed version.
 - `frappe.get_doc(..., for_update=True)` returns the locked, current row.
 - Applying a workflow under `frappe.set_user` inside a whitelisted method records the approver as the actor in the timeline.
 - Role-level read and write for Access Approver, narrowed by the role-aware hooks (2.4), is enough for `apply_workflow` on the approver's own requests and nothing else. Confirm that an Assignment Rule does not follow a changed `approver` field; if it does, it can replace the assign-to calls.
 - `frappe.db.savepoint` and rollback to a savepoint inside a request (`transition`, 2.10).
 
-Confirmed on the pinned version (Frappe v15.130.0) on 2026-12-05 (T12, T13):
+Confirmed on the pinned version (Frappe v15.130.0, ERPNext v15.128.0) on 2026-12-05 and 2026-12-06 (T12–T14):
 
 - Allow on Submit + read-only + permlevel fields: the owner cannot change them through the REST API. Values a requester sends for permlevel 1 and 2 fields are reset silently, on create and after submit; a field without Allow on Submit gets 417 UpdateAfterSubmitError (live).
 - `validate_higher_perm_levels` runs before the `before_*` methods in both `Document._save` and `insert` (source).
 - Virtual DocField `telegram_status`: the value comes from a controller property, the requester receives it, and the table has no column (live).
 - Frappe HTML-escapes every string field that contains a tag when it saves (`_sanitize_content`); `<script>` is stored as `&lt;script&gt;` (live).
 - `sync_fixtures` deletes and re-inserts fixture records on every migrate, so data an admin edits is never a fixture (source).
+- Server-side writes to permlevel-1 fields in `before_submit` survive a requester's submit: `start_round` set the approver, round, timestamps and `expires_at` (live).
+- The `has_permission` hook can only deny; a DocShare still grants read. An approver-only user got 403 on another user's request, 200 once the Administrator shared it, and 403 again after the share was removed (live). The hook returns None, not True, when it allows, so other hooks still run: the first non-None answer wins (source).
+- Employee `create_user_permission` defaults to 1 and adds Employee and Company User Permissions; unticking it removes them (live).
+- `assign_to.add` re-reads the stored document and shares it only when the assignee has no access (source); assigning a pending request to its approver created no DocShare (live).
+- The WA Integration user gets 403 on Access Request, Access Service, Employee and the Settings (live). That it may call only its three methods is checked in T16 and T19.
 
 Read in the `version-15` source on 2026-12-04, to confirm on the pinned version (T13–T15, T25):
 
-- The `has_permission` hook can only deny; a DocShare still grants read. `permission_query_conditions` applies to every user, Administrator included, unless the hook skips them; `frappe.get_all` ignores it.
-- Employee `create_user_permission` defaults to 1 and adds Employee and Company User Permissions for all DocTypes when `user_id` or the flag changes; unticking it removes them.
+- `permission_query_conditions` applies to every user, Administrator included, unless the hook skips them; `frappe.get_all` ignores it.
 - Frappe v15 has no `before_transition` / `after_transition` hooks. `apply_workflow` sets the state and calls `save`, `submit` or `cancel`; Cancel runs only the cancel hooks and skips `validate_workflow`.
 - On a plain save, `validate_workflow` checks only role and condition, not self-approval. On `submit` outside `apply_workflow`, the first submitted state is set after `before_submit`.
-- `assign_to.add` reads the stored row, shares the document (read) when the assignee has no access, and no assign-to call removes the share.
+- No assign-to call removes a share that `assign_to.add` created.
 - `get_transitions` uses the session user's roles (Administrator has every role) and ignores Allow Self Approval, which defaults to on.
 - Notification event Save fires for newly inserted rows, with a condition on the status change.
 - Number Card dynamic filters with a relative datetime (stuck outbox rows).
