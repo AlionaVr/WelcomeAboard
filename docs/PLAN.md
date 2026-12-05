@@ -218,11 +218,11 @@ sequenceDiagram
 |---|---|---|
 | **Access Request** | Submittable, `track_changes` on | The request. Autoname `ACR-.YYYY.-.#####` (no naming series field) |
 | **Access Request Item** | Child table | One row per requested service |
-| **Access Service** | Master | Catalogue: Jira, GitLab, Email, 1C, Test environment. Fields: `service_name`, `description`, `disabled` (the standard name, so Link search hides disabled services) |
+| **Access Service** | Master | Catalogue: Jira, GitLab, Email, 1C, Test environment. Fields: `service_name`, `description`, `disabled` (the standard name, so Link search hides disabled services). Not a fixture: `sync_fixtures` re-imports fixture records on every migrate and would undo the admin's edits, so the T14 seed only adds missing services |
 | **Telegram Link** | Master, admin-only edit, `track_changes` on | Links one ERPNext user to one Telegram account |
 | **Access Request Notification** | Outbox | One row per Telegram message: delivery status, retries, `message_id` |
 | **Approver Delegation** *(stretch, T36)* | Master | "I am away from … to …, X decides for me" (Q8b). Fields: `approver`, `delegate`, `from_date`, `to_date`, `reason`, `disabled` |
-| **Welcome Aboard Settings** | Single | Activepieces URL and shared secret (Password field, encrypted by Frappe), bot username, default approver, approval timeout, reminder delay, retry policy |
+| **Welcome Aboard Settings** | Single | Activepieces URL and shared secret (Password field, encrypted by Frappe), bot username, default approver (Link User), approval timeout and reminder delay (Duration, 72 h and 24 h), max delivery attempts (Int, 8). System Manager and Access Admin only. Code reads it with `frappe.get_single` or `get_cached_doc`: `frappe.db.get_single_value` returns None for a default that was never saved |
 
 Standard DocTypes reused: **User**, **Employee** (has `user_id` and `reports_to`), **Department**, **Project** (optional context), **ToDo** (through the standard assign-to API), **Notification**, **Version** and **Comment** (history), **Project / Task** (tracker).
 
@@ -237,7 +237,7 @@ Standard DocTypes reused: **User**, **Employee** (has `user_id` and `reports_to`
 | `project` | Link Project, optional | Context for project transfers |
 | `services` | Table (Access Request Item), required, ≥1 row | |
 | `needed_by` | Date, required | The deadline. Must be today or later on submit |
-| `justification` | Small Text | Plain text, escaped before it goes to Telegram |
+| `justification` | Small Text | Frappe stores text that contains a tag HTML-escaped (`R&D <i>x</i>` → `R&amp;D <i>x</i>`), so the renderer turns the stored value back into plain text, then escapes it for Telegram |
 | `approver` | Link User, read-only | Written only by `start_round` (2.10). Never user-editable |
 | `approver_name` | Data, read-only | Set together with `approver` |
 | `submitted_at` | Datetime, read-only | Start of the current round (submit or resubmit); set by `start_round`; the reminder is timed from it |
@@ -249,7 +249,7 @@ Standard DocTypes reused: **User**, **Employee** (has `user_id` and `reports_to`
 | `decision_comment` | Small Text | Optional reject reason: set from the approver's Telegram reply (Q7) or typed in ERPNext; only on a Rejected request, only by `decided_by` or Access Admin |
 | `decision_hours` | Float, read-only | `decided_at − first_submitted_at`; stored because a Number Card can only average a stored field |
 | `notification_round` | Int, read-only, permlevel 1 | Changed only by `start_round`; callbacks from older rounds are outdated |
-| `workflow_state` | Link Workflow State | Managed by the Workflow |
+| `workflow_state` | Link Workflow State | Managed by the Workflow; defined in the DocType (hidden, Allow on Submit, No Copy) as the Workflow's own field would be |
 | `amended_from` | Link Access Request | Standard for submittable DocTypes |
 
 The requester is the standard `owner` field (shown as "Created By"); no copy is stored. Delivery state is not stored on the request: a virtual (computed, not stored) field `telegram_status` shows it on the form to everyone who can open the request, for example "Sent to the approver", "Waiting: the approver has not connected Telegram" or "Delivery failed" (verify virtual fields in T13). Admins and managers also see the outbox rows in the Connections tab.
@@ -321,6 +321,8 @@ Why these states: they are exactly the outcomes a manager needs to count on the 
 | **Access Admin** | Process owner (System Manager on the demo) | Everything incl. reassign, settings, services catalogue | |
 | **WA Integration** | API user `activepieces@…` used only by Activepieces | No desk access; may call only `decide_access_request`, `add_decision_reason` and `link_telegram` (checked in code) | — |
 | **WA System** | No user; only Administrator holds it, as it holds every role | Expire transition only (2.3) | — |
+
+Share is off for every role except Access Admin, on Access Request and Access Service: a DocShare grants read past the narrowing hooks.
 
 Approver visibility. Frappe's `has_permission` hook can only deny, never grant, and `permission_query_conditions` applies to every user whatever their other roles, Administrator included (v15 source). So the rights come from roles and the hooks only narrow them, depending on the user's roles: no condition for Access Manager and Access Admin; `owner = user OR approver = user` for everyone else. A DocShare grants read even when the hook denies (v15 source), so the app never creates shares (`sync_todo`, 2.10). `manager-a` (Access Manager + Access Approver) therefore sees all requests, and an approver without Access Manager sees only the requests they filed or must decide. An Assignment Rule is not used: it does not move an open assignment when `approver` changes on Reassign (verify), and the share it creates would leave the old approver with access. The approver's ToDo ("Awaiting My Decision") is added and removed through Frappe's standard assign-to API after the request is written, and closed when the request leaves Pending (2.10).
 
@@ -827,13 +829,20 @@ ERPNext / Frappe (T13–T17):
 
 - Workflow Transition "Allow Self Approval" off also hides the buttons from the document owner in the desk (`apply_workflow` refuses them, v15 source).
 - The desk's workflow buttons go through `apply_workflow`.
-- `validate_higher_perm_levels` runs before `before_submit` / `before_update_after_submit`, so server-side writes to permlevel-1 fields survive a save by a user without permlevel-1 write.
-- Allow on Submit + read-only + permlevel fields: the owner cannot change them through the REST API.
+- Server-side writes to permlevel-1 fields in `before_submit` / `before_update_after_submit` survive a save by a user without permlevel-1 write (the order is confirmed in source, see below; live check in T15).
 - `frappe.db.before_commit` / `after_commit` callbacks (or `enqueue_after_commit`) on the installed version.
 - `frappe.get_doc(..., for_update=True)` returns the locked, current row.
 - Applying a workflow under `frappe.set_user` inside a whitelisted method records the approver as the actor in the timeline.
 - Role-level read and write for Access Approver, narrowed by the role-aware hooks (2.4), is enough for `apply_workflow` on the approver's own requests and nothing else. Confirm that an Assignment Rule does not follow a changed `approver` field; if it does, it can replace the assign-to calls.
 - `frappe.db.savepoint` and rollback to a savepoint inside a request (`transition`, 2.10).
+
+Confirmed on the pinned version (Frappe v15.130.0) on 2026-12-05 (T12, T13):
+
+- Allow on Submit + read-only + permlevel fields: the owner cannot change them through the REST API. Values a requester sends for permlevel 1 and 2 fields are reset silently, on create and after submit; a field without Allow on Submit gets 417 UpdateAfterSubmitError (live).
+- `validate_higher_perm_levels` runs before the `before_*` methods in both `Document._save` and `insert` (source).
+- Virtual DocField `telegram_status`: the value comes from a controller property, the requester receives it, and the table has no column (live).
+- Frappe HTML-escapes every string field that contains a tag when it saves (`_sanitize_content`); `<script>` is stored as `&lt;script&gt;` (live).
+- `sync_fixtures` deletes and re-inserts fixture records on every migrate, so data an admin edits is never a fixture (source).
 
 Read in the `version-15` source on 2026-12-04, to confirm on the pinned version (T13–T15, T25):
 
@@ -843,7 +852,6 @@ Read in the `version-15` source on 2026-12-04, to confirm on the pinned version 
 - On a plain save, `validate_workflow` checks only role and condition, not self-approval. On `submit` outside `apply_workflow`, the first submitted state is set after `before_submit`.
 - `assign_to.add` reads the stored row, shares the document (read) when the assignee has no access, and no assign-to call removes the share.
 - `get_transitions` uses the session user's roles (Administrator has every role) and ignores Allow Self Approval, which defaults to on.
-- Virtual DocField (computed, not stored) for `telegram_status`, visible to the requester.
 - Notification event Save fires for newly inserted rows, with a condition on the status change.
 - Number Card dynamic filters with a relative datetime (stuck outbox rows).
 - `frappe.cache` `set_value(..., expires_in_sec=...)` for one-time link tokens; cron syntax in `scheduler_events`.
