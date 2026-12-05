@@ -752,7 +752,7 @@ Tracker conventions:
 - Assignment: a work item is assigned (Assign To) to whoever works on it when it moves to Working; phases stay unassigned. ERPNext closes the assignment when the task is Completed.
 - Comments and Notes are one or two short sentences in plain English for colleagues: what happened and why. Hashes, versions and internals stay in git and this plan.
 - Tasks done before the tracker exists (P0, P1) are backfilled with real dates when it is set up (T07).
-- The owner moved tasks by hand at first. Since 2026-12-06 the coordinator thread makes the changes as the owner's user, so entries still show the owner as author; each change is listed in its report.
+- The owner moved tasks by hand at first. Since 2026-12-06 each thread updates its own tasks with `tracker/update.sh`, which acts as the owner's user, so entries show the owner as author; each change is listed in the thread's report.
 - Size: S ≤ 2 h, M ≈ half a day, L ≈ a day.
 - Task IDs are stable identifiers (they are referenced across this plan); the row order in the table is the execution order.
 
