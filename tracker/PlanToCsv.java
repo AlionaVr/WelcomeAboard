@@ -25,6 +25,8 @@ public class PlanToCsv {
     // "**Name**" with an optional "(note)" after it; P8 keeps its parenthesis inside the bold name.
     static final Pattern PHASE_NAME = Pattern.compile("\\*\\*(.+?)\\*\\*(?:\\s*\\((.+)\\))?");
     static final Pattern TASK_ID = Pattern.compile("T\\d{2}");
+    // Anything shaped like an ID is a dependency and must name a task; a typo such as "T7" must not become prose.
+    static final Pattern ID_LIKE = Pattern.compile("(?i)[PT]\\d+");
     static final Set<String> SIZES = Set.of("S", "M", "L");
     static final String NONE = "—";
 
@@ -104,9 +106,12 @@ public class PlanToCsv {
         List<String> dependsOn = new ArrayList<>();
         List<String> waitsFor = new ArrayList<>();
         if (!cells.get(4).equals(NONE)) {
-            for (String item : cells.get(4).split(",")) {
+            for (String item : cells.get(4).split(",", -1)) {
                 String token = item.strip();
-                (TASK_ID.matcher(token).matches() ? dependsOn : waitsFor).add(token);
+                if (token.isEmpty()) {
+                    throw new IllegalArgumentException("line %d: empty item in Depends on".formatted(at + 1));
+                }
+                (ID_LIKE.matcher(token).matches() ? dependsOn : waitsFor).add(token);
             }
         }
         String size = cells.get(5);

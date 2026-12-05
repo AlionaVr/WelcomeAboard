@@ -26,24 +26,19 @@ PLAN_URL = "https://github.com/AlionaVr/WelcomeAboard/blob/main/docs/PLAN.md"
 # First commit of the plan repository and the submission deadline (PLAN Decision log Q3).
 START_DATE, END_DATE = "2026-12-03", "2026-12-08"
 READER_ROLE = "Tracker Reader"
-# Read-only reviewer account; the owner sets its password by hand. .example never receives mail.
+# Reviewer account that reads the tracker; the owner sets its password by hand. .example never receives mail.
 REVIEWER = "tracker-reviewer@welcome-aboard.example"
 # PLAN section 8 estimate: S = 2 h, M = 4 h, L = 8 h.
 HOURS = {"S": 2, "M": 4, "L": 8}
 PLAN_ID = re.compile(r"[PT]\d+")
 
 PROJECT_NOTES = f"""\
-<p>Tracker of the Welcome Aboard test assignment: an access request filed in ERPNext is approved with one
-button in Telegram, and Activepieces carries the messages both ways.</p>
-<p>Plan and decisions: <a href="{PLAN_URL}">docs/PLAN.md</a>. Numbers in parentheses such as (2.4) are its
-sections, E-numbers are edge cases from its section 4, F and Q numbers are decisions in its Decision log.</p>
-<p>How to read: the phases P0 to P8 are group tasks, and their child tasks are the work items in execution
-order (Tree view, or the list sorted by ID). Every subject starts with the plan ID, and Depends On lists the
-tasks that must come first. Each description has Result (what exists after), Done when (the checkable
-criterion) and Notes (decisions and surprises).</p>
-<p>Statuses: Open, Working, Pending Review (works on the live system, not yet re-checked), Completed. Dropped
-work is Cancelled with a reason, never deleted. A plan change is a comment "Plan change: ... because ..." on the
-affected task, and new work gets a task titled "Plan change: ...".</p>
+<p>Tracker for Welcome Aboard: an access request filed in ERPNext is approved with one button in Telegram.</p>
+<p>The plan is <a href="{PLAN_URL}">docs/PLAN.md</a>; codes such as (2.4), E5 or Q7 point to its sections, edge
+cases and decisions. Phases P0 to P8 group the tasks in the order of work, and Depends On lists what comes first.
+Each task says what it delivers (Result), how it is checked (Done when) and what we learned (Notes).</p>
+<p>Statuses: Open, Working, Pending Review (works, not re-checked yet), Completed. Dropped work is Cancelled with
+a reason. Plan changes are comments that start with "Plan change:".</p>
 """
 
 
@@ -70,8 +65,12 @@ def read_rows(csv_path):
     with open(csv_path, encoding="utf-8", newline="") as file:
         rows = list(csv.DictReader(file))
     ids = [row["id"] for row in rows]
-    if not rows or len(set(ids)) != len(ids):
-        frappe.throw(f"{csv_path}: no rows or duplicate IDs; regenerate it with tracker/PlanToCsv.java")
+    links = {row["phase"] for row in rows} | {d.strip() for row in rows for d in row["depends_on"].split(",")}
+    unknown = sorted(links - set(ids) - {""})
+    if not rows or len(set(ids)) != len(ids) or unknown:
+        frappe.throw(
+            f"{csv_path}: no rows, duplicate IDs or unknown IDs {unknown}; regenerate it with tracker/PlanToCsv.java"
+        )
     return rows
 
 
@@ -85,7 +84,9 @@ def enable_task_history(changes):
 
 
 def setup_reader(changes):
-    """Read-only role for the tracker and a reviewer account that holds only this role."""
+    """A role that reads the tracker and a reviewer account that holds only this role.
+
+    No write rights; like any reader in Frappe it can still comment, like and assign, and the timeline shows it."""
     if not frappe.db.exists("Role", READER_ROLE):
         frappe.get_doc({"doctype": "Role", "role_name": READER_ROLE, "desk_access": 1}).insert()
         changes.append(f"role {READER_ROLE} created")
