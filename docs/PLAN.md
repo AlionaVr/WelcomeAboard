@@ -273,14 +273,14 @@ Rows store no text: it is rendered from the current state when the row is delive
 
 ### 2.3 Statuses and workflow
 
-Standard **Workflow** on Access Request. Emails from Workflow Actions are turned off (Telegram is the channel).
+Standard **Workflow** "Access Request Approval" on Access Request, shipped as fixtures with its Workflow States and Workflow Action Masters. Emails from Workflow Actions are turned off (`send_email_alert` 0 and `send_email` 0 on every state; Telegram is the channel).
 
 | State | docstatus | Meaning | Who can edit |
 |---|---|---|---|
 | Draft | 0 | Being filled in | Owner |
 | Pending Approval | 1 | Waiting for the approver | Nobody (locked) |
 | Approved | 1 | Final | Nobody |
-| Rejected | 1 | Final | Nobody |
+| Rejected | 1 | Final | Nobody; the approver may add a reason (Q7) |
 | Expired | 1 | Not decided before `expires_at` | Nobody; owner can Resubmit while `needed_by` has not passed, otherwise Cancel and Amend with a new date |
 | Cancelled | 2 | Withdrawn by requester or admin | Nobody; can be amended |
 
@@ -293,6 +293,8 @@ Standard **Workflow** on Access Request. Emails from Workflow Actions are turned
 | Expire | Pending Approval → Expired | WA System: a role no user holds; the expiry job runs as Administrator, who has every role (v15 source) | Not shown to humans, Access Admin included. `validate_transition` refuses it unless `expires_at` has passed |
 | Resubmit | Expired → Pending Approval | Access Requester, Access Admin | Refused by `validate_transition` when `needed_by` has passed. `start_round`: approver resolved again, new round and `expires_at` (Q8b) |
 | Reassign (admin action, not a state change) | Pending Approval | Access Admin | `start_round` with the chosen approver |
+
+The Workflow lists the states in the order of the first table, because a plain submit lands in the first docstatus-1 state. Its "allow edit" role (who may save a document in that state) is Access Requester for Draft, Access Approver for Rejected (the reason) and Access Admin for the rest. Cancel and Resubmit have one transition row per role. Frappe still creates Workflow Action records per transition role, not per approver (T15, live); T24 checks whether that list shows other requests to an approver.
 
 ```mermaid
 stateDiagram-v2
@@ -316,13 +318,15 @@ Why these states: they are exactly the outcomes a manager needs to count on the 
 | Role | Who | Access Request | Other |
 |---|---|---|---|
 | **Access Requester** | Employees and managers who file requests | Create; read, write, submit, cancel, amend **If Owner** | Read Access Service, Employee (limited) |
-| **Access Approver** | Approvers | Role-level read and write, narrowed by the permission hooks (below) to requests they filed or must decide; write `decision_comment` (permlevel 2, 2.2) | Own Telegram Link (read) |
+| **Access Approver** | Approvers | Role-level read, write and submit, narrowed by the permission hooks (below) to requests they filed or must decide; write `decision_comment` (permlevel 2, 2.2) | Own Telegram Link (read) |
 | **Access Manager** | Dashboard viewers | Read all, reports, workspace; no decisions | Read Telegram Link, Notification log |
 | **Access Admin** | Process owner (System Manager on the demo) | Everything incl. reassign, settings, services catalogue | |
 | **WA Integration** | API user `activepieces@…` used only by Activepieces | No desk access; may call only `decide_access_request`, `add_decision_reason` and `link_telegram` (checked in code) | — |
 | **WA System** | No user; only Administrator holds it, as it holds every role | Expire transition only (2.3) | — |
 
 Share is off for every role except Access Admin, on Access Request and Access Service: a DocShare grants read past the narrowing hooks.
+
+Access Approver holds Submit at level 0 because Frappe v15.130 checks the `submit` permission on every save of a submitted document (`check_docstatus_transition`); without it Approve, Reject and the reject reason return 403 (T15, live). It does not let an approver submit someone else's request: the narrowing hook keeps approvers to requests they filed or must decide, the Workflow's Submit transition is for Access Requester only, and `validate_transition` lets only the owner submit.
 
 Approver visibility. Frappe's `has_permission` hook can only deny, never grant, and `permission_query_conditions` applies to every user whatever their other roles, Administrator included (v15 source). So the rights come from roles and the hooks only narrow them, depending on the user's roles: no condition for Access Manager and Access Admin; `owner = user OR approver = user` for everyone else. A DocShare grants read even when the hook denies (v15 source), so the app never creates shares (`sync_todo`, 2.10). `manager-a` (Access Manager + Access Approver) therefore sees all requests, and an approver without Access Manager sees only the requests they filed or must decide. An Assignment Rule is not used: it does not move an open assignment when `approver` changes on Reassign (verify), and the share it creates would leave the old approver with access. The approver's ToDo ("Awaiting My Decision") is added and removed through Frappe's standard assign-to API after the request is written, and closed when the request leaves Pending (2.10).
 
@@ -349,7 +353,7 @@ Field permlevels: see 2.2.
 The rule is defined here once; other sections refer to it.
 
 1. **Assignment time.** `assign_approver` (2.5) never picks the owner or the beneficiary, including through a delegation. The requester cannot choose the approver.
-2. **Standard flag.** Approve and Reject have **Allow Self Approval** off (it defaults to on), so `apply_workflow` refuses them for the document owner (v15 source); whether the desk also hides the buttons is checked in T15.
+2. **Standard flag.** Approve and Reject have **Allow Self Approval** off (it defaults to on), so `apply_workflow` refuses them for the document owner (v15 source). The desk does not hide them: `get_transitions` offers Approve to an owner who holds Access Approver, and pressing it returns "Self approval is not allowed" (T15, live).
 3. **Action time, one function.** `validate_transition(doc, user)` runs on every save that changes `workflow_state` (2.10). For Approve and Reject the user must be the current `approver`, must not be the owner or the beneficiary, and the employee and services must still be active. The same function holds the rules of the other transitions (2.3) and runs for every channel: desk, REST API, Telegram (the decide API applies the workflow as the mapped user) and the scheduler.
 4. **Identity.** One Telegram account ↔ one ERPNext user (unique `telegram_user_id`). A requester cannot link their Telegram to the approver account without logging in as the approver.
 
@@ -387,17 +391,17 @@ Most edge cases in section 4 are closed by these mechanisms in the app, not by p
 
 | Mechanism | Owns | Called from |
 |---|---|---|
-| `validate_transition(doc, user)` | Checks only, writes nothing: who may take a transition (2.6 p.3), active employee and services, Resubmit only while `needed_by` has not passed, Expire only after `expires_at` | The controller: in `before_submit` on every submit (`doc._action == "submit"`), and in `validate`, `before_update_after_submit` and `before_cancel` whenever `workflow_state` differs from `get_doc_before_save()`. Frappe v15 has no workflow transition hook, and on a plain REST save its `validate_workflow` only checks role and condition between the two states, without self-approval; on cancel it does not run at all (v15 source) |
-| `apply_state_change(doc)` | Every field write a transition causes, derived from the old and new `workflow_state`: Submit and Resubmit → `start_round`; Approve and Reject → `decided_by` (acting user), `decided_at`, `decision_channel`, `decision_hours`; submitting an amendment → also `request_sync` for the original. Submit is recognised by `doc._action == "submit"`, not by the state value: on a submit outside `apply_workflow` (`frappe.client.submit`) Frappe sets the first submitted state only after `before_submit` (v15 source). Guards `decision_comment` (2.2). Ends with `request_sync` | `before_submit`, `before_update_after_submit` and `before_cancel`. Cancel moves docstatus 1 → 2, so `apply_workflow` calls `doc.cancel()` and only the cancel hooks run (v15 source). Inside the same save, after Frappe's permlevel reset, so `track_changes` records the values |
+| `validate_transition(doc, user)` | Checks only, writes nothing: who may take a transition (2.6 p.3), active employee and services, Resubmit only while `needed_by` has not passed, Expire only after `expires_at` | The controller (`transitions.process`): in `before_submit` and `before_cancel` always, in `before_update_after_submit` whenever `workflow_state` differs from `get_doc_before_save()`; a draft save that sets a state is refused. Frappe v15 has no workflow transition hook, and on a plain REST save its `validate_workflow` only checks role and condition between the two states, without self-approval; on cancel it does not run at all (v15 source) |
+| `apply_state_change(doc)` | Every field write a transition causes, derived from the old and new `workflow_state`: Submit and Resubmit → `start_round`; Approve and Reject → `decided_by` (acting user), `decided_at`, `decision_channel`, `decision_hours`; submitting an amendment → also `request_sync` for the original. Submit is recognised by `doc._action == "submit"`, not by the state value: on a submit outside `apply_workflow` (`frappe.client.submit`) Frappe sets the first submitted state only after `before_submit` (v15 source). Guards `decision_comment` (2.2) on every save after submit. Ends with `request_sync` | `before_submit`, `before_update_after_submit` and `before_cancel`. Cancel moves docstatus 1 → 2, so `apply_workflow` calls `doc.cancel()` and only the cancel hooks run (v15 source). Inside the same save, after Frappe's permlevel reset, so `track_changes` records the values |
 | `start_round(doc, approver=None)` | The only writer of `approver` and `approver_name` (through `assign_approver`, 2.5), `notification_round`, `submitted_at` (`first_submitted_at` on the first call) and `expires_at`; writes one history comment | `apply_state_change`, admin Reassign, delegation (stretch) |
 | `sync_todo(doc)` | The approver's ToDo, derived from the saved state: while Pending, the current approver has an open assignment and nobody else does; after Pending, all are closed. Runs after the row is written, so Frappe's assign-to API sees the new `approver` and does not share the document with them (it reads the stored row, shares when the assignee has no access, and never removes the share, v15 source) | `on_submit`, `on_update_after_submit`, `on_cancel` |
-| `transition(name, action, user, channel, check)` | Lock and fresh read with `frappe.get_doc(..., for_update=True)`, then the caller's `check(doc)`, then `apply_workflow` as `user` with the channel in `frappe.flags`, inside a savepoint (`frappe.db.savepoint`, verify). A workflow refusal rolls back to the savepoint, so none of the refused save's writes are committed, and comes back as `not_allowed`, never as HTTP 500; the refusal is logged after the rollback | Decide API, expiry job. The desk relies on Frappe's standard modified-timestamp check |
-| `request_sync(request)` | Registers `sync_messages` for the request once per transaction (`frappe.db.before_commit`, verify), so it runs once, at the end of the transaction, after all changes | `apply_state_change`, Reassign, `link_telegram`, the decide API |
+| `transition(name, action, user, channel, check)` | Lock and fresh read with `frappe.get_doc(..., for_update=True)`, then the caller's `check(doc)`, then `apply_workflow` as `user` with the channel in `frappe.flags`, inside a savepoint (`frappe.db.savepoint`). A workflow refusal rolls back to the savepoint, so none of the refused save's writes are committed, and comes back as `not_allowed`, never as HTTP 500; the refusal is logged after the rollback | Decide API, expiry job. The desk relies on Frappe's standard modified-timestamp check |
+| `request_sync(request)` | Registers `sync_messages` for the request once per transaction (`frappe.db.before_commit`, verify), so it runs once, at the end of the transaction, after all changes. A rollback to a savepoint does not drop callbacks registered inside it (v15 source), so it is registered only after a successful transition or stays harmless when the transition was refused (T17, T38) | `apply_state_change`, Reassign, `link_telegram`, the decide API |
 | `sync_messages(request)` | Decides which Telegram messages should exist; renders nothing. Every row with a `message_id`, except Dropped ones, goes back to Queued for a re-render. A row that is Sending gets `resync` instead, with or without a `message_id`: a first send may be in flight, so a Sending row is never Dropped. If the request is Pending and the current round has no live row (Waiting for Link, Queued, Sending, Sent) for the approver's current chat, it adds one, as Waiting for Link when the approver is not linked. Once the request is no longer Pending, rows that never got a `message_id` and are not Sending become Dropped | `request_sync` |
 | Delivery worker | Works one row at a time: claims the next due row in its own short transaction (`SELECT … FOR UPDATE SKIP LOCKED LIMIT 1`; status Sending, `next_attempt_at` = now + lease) and commits before the HTTP call. Each call has an HTTP client timeout longer than the Activepieces webhook timeout and shorter than the lease, so a lease never expires while its call can still run. Then it renders the current state, drops a send whose round is no longer current or whose request is no longer Pending, skips an edit whose `rendered_hash` is unchanged and calls WA-1 (send without `message_id`, edit with it). After the call it re-reads the row under lock, stores the `message_id` and the result (3.2), and puts a row with `resync` back to Queued, now as an edit of the current state | After-commit job for new work; a scheduler pass every minute for due rows and expired leases |
 | Inbound pipeline | `resolve_presser` (Telegram id → user, else `not_linked`) → inside `transition`'s lock: `locate` (a press by its message: the outbox row with that chat id and message id names the request, and callback data supplies only round and action; a request name in the data that differs from the row's is `not_allowed`. A message without a row, an orphan (E15), is located by the callback data. A reply is located by chat id + message id), `authorize` (the current approver, or the user the located row was sent to; for an orphan only the current approver in their linked chat; else `not_allowed`), then the round and state check (`outdated`) → act. A refusal is logged as an Info comment | `decide_access_request` (action: decide), `add_decision_reason` (action: reason; same lock; authorized is `decided_by` of a Rejected request) |
 
-Until the Workflow exists (T15), `start_round` runs from `before_submit`, and `sync_todo` from `on_submit`, `on_update_after_submit` and `on_cancel`. "Pending" means docstatus 1 and `workflow_state` = Pending Approval. The Workflow State record "Pending Approval" does not exist yet: T15 must create it (fixture or seed).
+"Pending" means docstatus 1 and `workflow_state` = Pending Approval.
 
 The decide API records a pressed message that has no outbox row (an orphan duplicate whose `message_id` was never learned, E15) only when the presser is the current approver and the chat is their linked chat; `sync_messages` keeps it up to date from then on. After `outdated`, only an authorized presser's message is re-rendered.
 
@@ -829,16 +833,13 @@ Everything else is decided; see the Decision log.
 
 ERPNext / Frappe (T13–T17):
 
-- Workflow Transition "Allow Self Approval" off also hides the buttons from the document owner in the desk (`apply_workflow` refuses them, v15 source).
-- The desk's workflow buttons go through `apply_workflow`.
-- Server-side writes to permlevel-1 fields in `before_update_after_submit` (Resubmit) survive a save by a user without permlevel-1 write (the submit path is confirmed, see below; live check in T15).
+- Server-side writes to permlevel-1 fields in `before_update_after_submit` (Resubmit) survive a save by a user without permlevel-1 write (the submit path is confirmed, see below; live check in T35).
 - `frappe.db.before_commit` / `after_commit` callbacks (or `enqueue_after_commit`) on the installed version.
-- `frappe.get_doc(..., for_update=True)` returns the locked, current row.
-- Applying a workflow under `frappe.set_user` inside a whitelisted method records the approver as the actor in the timeline.
-- Role-level read and write for Access Approver, narrowed by the role-aware hooks (2.4), is enough for `apply_workflow` on the approver's own requests and nothing else. Confirm that an Assignment Rule does not follow a changed `approver` field; if it does, it can replace the assign-to calls.
-- `frappe.db.savepoint` and rollback to a savepoint inside a request (`transition`, 2.10).
+- `frappe.get_doc(..., for_update=True)` holds the row lock (`flags.for_update` in the source; `transition` uses it); two parallel presses are shown in T22.
+- An Assignment Rule does not follow a changed `approver` field; if it does, it can replace the assign-to calls (T25).
+- The role-based Workflow Action list does not show an approver other people's requests (T24).
 
-Confirmed on the pinned version (Frappe v15.130.0, ERPNext v15.128.0) on 2026-12-05 and 2026-12-06 (T12–T14):
+Confirmed on the pinned version (Frappe v15.130.0, ERPNext v15.128.0) on 2026-12-05 and 2026-12-06 (T12–T15):
 
 - Allow on Submit + read-only + permlevel fields: the owner cannot change them through the REST API. Values a requester sends for permlevel 1 and 2 fields are reset silently, on create and after submit; a field without Allow on Submit gets 417 UpdateAfterSubmitError (live).
 - `validate_higher_perm_levels` runs before the `before_*` methods in both `Document._save` and `insert` (source).
@@ -850,14 +851,19 @@ Confirmed on the pinned version (Frappe v15.130.0, ERPNext v15.128.0) on 2026-12
 - Employee `create_user_permission` defaults to 1 and adds Employee and Company User Permissions; unticking it removes them (live).
 - `assign_to.add` re-reads the stored document and shares it only when the assignee has no access (source); assigning a pending request to its approver created no DocShare (live).
 - The WA Integration user gets 403 on Access Request, Access Service, Employee and the Settings (live). That it may call only its three methods is checked in T16 and T19.
+- Allow Self Approval off does **not** hide Approve from the document owner in the desk: `get_transitions` ignores it and offers Approve to an owner who holds Access Approver; `apply_workflow` then refuses with "Self approval is not allowed", and `validate_transition` refuses it on every REST path (live).
+- The desk's workflow buttons call `frappe.model.workflow.apply_workflow` (source); the T15 checks called the same endpoint (live).
+- Role-level read and write are **not** enough for `apply_workflow`: saving a submitted document checks the `submit` permission, so Access Approver holds Submit (2.4). With it, an approver-only user approves their own assigned request and gets 417 on others (live).
+- `apply_workflow` under `frappe.set_user` records the approver as the actor: after `transition` run as `manager-a`, `modified_by` and the last Version owner are `manager-a` (live).
+- `frappe.db.savepoint` and rollback inside a request: a refused `transition` returns `not_allowed`, writes nothing and adds an Info comment after the rollback (live). After-commit callbacks registered inside a savepoint are not undone (source).
+- On a plain save, `validate_workflow` checks only role and condition; on a submit outside `apply_workflow` the first submitted state is set after `before_submit`; Cancel skips `validate_workflow`. Handled: a REST submit gets Pending Approval, an approver and round 1; a REST `set_value` of `workflow_state` passes `validate_transition`; a REST cancel gets Cancelled from `before_cancel` (live).
 
 Read in the `version-15` source on 2026-12-04, to confirm on the pinned version (T13–T15, T25):
 
 - `permission_query_conditions` applies to every user, Administrator included, unless the hook skips them; `frappe.get_all` ignores it.
-- Frappe v15 has no `before_transition` / `after_transition` hooks. `apply_workflow` sets the state and calls `save`, `submit` or `cancel`; Cancel runs only the cancel hooks and skips `validate_workflow`.
-- On a plain save, `validate_workflow` checks only role and condition, not self-approval. On `submit` outside `apply_workflow`, the first submitted state is set after `before_submit`.
+- Frappe v15 has no `before_transition` / `after_transition` hooks. `apply_workflow` sets the state and calls `save`, `submit` or `cancel`, so Cancel runs only the cancel hooks.
 - No assign-to call removes a share that `assign_to.add` created.
-- `get_transitions` uses the session user's roles (Administrator has every role) and ignores Allow Self Approval, which defaults to on.
+- `get_transitions` uses the session user's roles (Administrator has every role).
 - Notification event Save fires for newly inserted rows, with a condition on the status change.
 - Number Card dynamic filters with a relative datetime (stuck outbox rows).
 - `frappe.cache` `set_value(..., expires_in_sec=...)` for one-time link tokens; cron syntax in `scheduler_events`.
