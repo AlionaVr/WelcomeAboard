@@ -84,7 +84,7 @@ Under **Runs** each of your presses is one WA-2 run. "Already decided" and other
 
 ## 9. Tracker
 
-ERPNext → Projects → **Welcome Aboard** → Tasks. Read the tasks top to bottom: phases P0 to P8 in the order of work, each task with Result, Done when and Notes. Comments that start with "Plan change:" mark where the plan changed and why; the edge-case tasks in P5 carry the evidence of each case.
+Open the tracker link from the README as `manager-a`; ERPNext → Projects → Task opens the same report, **Welcome Aboard tasks in plan order**. Read the tasks top to bottom: phases P0 to P8 in the order of work. Open a task for its Result, Done when and Notes, its comments and its history. Comments that start with "Plan change:" mark where the plan changed and why; the edge-case tasks in P5 carry the evidence of each case.
 
 ## Optional: failures
 

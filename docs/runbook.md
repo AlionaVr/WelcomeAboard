@@ -54,7 +54,9 @@ How to run Welcome Aboard on one machine (WSL with Docker), check it and operate
 
 ## Host: Activepieces
 
-The host gets a fresh Activepieces with the flows imported from `activepieces/flows/` (Decision log: Migrate). Before this part, Caddy runs and ERPNext is restored on the host. Commands run on the host in the repository checkout unless a step says WSL.
+The host gets a fresh Activepieces with the flows imported from `activepieces/flows/` (Decision log: Migrate). Before this part, the local Activepieces is stopped right after the ERPNext backup (the local ERPNext may keep running: without Activepieces it cannot reach Telegram), Caddy runs, and ERPNext is restored on the host with its scheduler paused and disabled. Nobody uses the host ERPNext desk before step 6: a new request would go to the restored local WA-1 URL. Commands run on the host in the repository checkout unless a step says WSL.
+
+Rollback until step 7: start the local Activepieces (and the local ERPNext if it is down), `deploy/dc.sh erpnext exec backend bench --site erp.localhost scheduler resume`, then run `set-telegram-webhook.sh` locally. Telegram keeps the presses made while the bot was offline and delivers them after the webhook is set (PLAN E10).
 
 1. **Secrets.** In the host's `.env`:
    - new values for `AP_ENCRYPTION_KEY` (`openssl rand -hex 16`), `AP_JWT_SECRET`, `AP_POSTGRES_PASSWORD`, `TELEGRAM_WEBHOOK_SECRET` and `WA1_WEBHOOK_SECRET` (`openssl rand -hex 32` each);
@@ -69,7 +71,8 @@ The host gets a fresh Activepieces with the flows imported from `activepieces/fl
 5. **Flow ids and Caddy.** Put each flow's id into the host's `.env` as `WA1_FLOW_ID` and `TELEGRAM_WEBHOOK_FLOW_ID`. The id is the last part of the webhook URL in the flow's Catch Webhook step, and the part after `/flows/` in the editor's address. Then `deploy/dc.sh caddy up -d --force-recreate`, so Caddy lets WA-2's path through.
 6. **ERPNext.** Welcome Aboard Settings: **Outbound Webhook URL** `http://activepieces/api/v1/webhooks/<WA1_FLOW_ID>/sync`, **Shared Secret** the new `WA1_WEBHOOK_SECRET`, then Save (Ctrl+S). The restored values point at the local flow and the old secret.
 7. **Telegram webhook.** `deploy/activepieces/set-telegram-webhook.sh`. It checks that `https://flows.<domain>` reaches WA-2 through Caddy, then points the bot there.
-8. **Local stack off the bot.** A bot has one webhook: never run `set-telegram-webhook.sh` locally again, or the bot goes back to the tunnel. Stop the local stacks (`deploy/dc.sh activepieces --profile tunnel stop`, `deploy/dc.sh erpnext stop`) or give them another bot. Both sites number requests on from the same backup, so a press on a message the local stack sent could decide the host's request of the same name.
+8. **Scheduler on.** `deploy/dc.sh erpnext exec backend bench --site erp.<domain> scheduler enable`, then the same with `scheduler resume`; `scheduler status` must say `enabled`. Do not skip it: new messages go out as one-off jobs that run with the scheduler paused, so the whole-path check passes anyway, and only retries, expiry and reminders stop.
+9. **Local Activepieces stays off.** It was stopped at the ERPNext backup. The local ERPNext keeps running for checks by script; its deliveries end as Failed with a bell notification. Never start the local Activepieces with this bot, and never run `set-telegram-webhook.sh` locally again: a bot has one webhook, and both sites number requests on from the same backup, so a press on a message the local stack sent could decide the host's request of the same name.
 
 Checks on the host:
 
