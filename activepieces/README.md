@@ -6,7 +6,7 @@ The files in `flows/` are UI exports, with secrets replaced by `<KEY>` placehold
 | Flow | File | Trigger | Does |
 |---|---|---|---|
 | WA-1 ERPNext to Telegram | `flows/wa-1-erpnext-to-telegram.json` | Catch Webhook, called on `/sync` | Sends or edits one Telegram message and returns Telegram's answer as is |
-| WA-2 Telegram inbound | `flows/wa-2-telegram-inbound.json` | Catch Webhook, set as the bot's webhook | Takes button presses and messages from Telegram |
+| WA-2 Telegram inbound | `flows/wa-2-telegram-inbound.json` | Catch Webhook, set as the bot's webhook | Passes button presses to ERPNext and answers them; replies to messages |
 
 ## WA-1 contract
 
@@ -32,11 +32,15 @@ Test from the host: `deploy/activepieces/wa1-test.sh send|edit|checks` (see its 
 
 WA-1 is meant for ERPNext on the internal network only, but the tunnel forwards every path, so it also answers from outside. The public proxy must block `/api/v1/webhooks/<WA1_FLOW_ID>` and everything under it (T28).
 
-## WA-2 (skeleton, T09)
+## WA-2
 
 Telegram sends updates with the header `X-Telegram-Bot-Api-Secret-Token`. The trigger rejects any request without the right value: the caller still gets HTTP 200, and no run appears in the history. A router then picks the first match:
 
-- `callback_query` with data starting `wa|`: answer the press with an alert. Decisions come in T20.
+- `callback_query` with data starting `wa|` (T38):
+  - **Decide in ERPNext** (HTTP piece) posts the press to `http://erpnext:8080/api/method/welcome_aboard.api.decide_access_request` as the WA Integration user, header `Authorization: token {{variables['ERPNEXT_API_TOKEN']}}`. Body: `request`, `round` and `action` split from `wa|<request>|<round>|<action>`, plus `telegram_user_id`, `chat_id`, `message_id` and `callback_query_id` of the press. Timeout 10 s; On Failure: continue on all errors, so a failure comes back as data instead of stopping the run.
+  - Router **ERPNext answer**: `body.message.code` exactly `done`, `outdated`, `not_allowed` or `not_linked` → answer the press with ERPNext's `toast` and `show_alert` (Show Alert is a dynamic value). Anything else (no answer, non-2xx, unknown body; a missing field resolves to an empty string) → the unavailable alert (PLAN 3.3). The admin alert there comes in T20.
+  - Both answers have Add Error Handler on, so a press Telegram no longer accepts ("query is too old") does not fail the run.
+  - WA-2 never edits the message: after a decision ERPNext edits it through WA-1.
 - A message `/start <token>`: a placeholder reply. Linking comes in T16.
 - Anything else: a help text.
 
@@ -45,9 +49,10 @@ Telegram sends updates with the header `X-Telegram-Bot-Api-Secret-Token`. The tr
 ## Set up on a new instance
 
 1. **Connection:** Connections → New → Telegram Bot, name `welcome-aboard-bot`, token `TELEGRAM_BOT_TOKEN`.
-2. **Variables:** Variables → New variable, `WA1_WEBHOOK_SECRET` and `TELEGRAM_WEBHOOK_SECRET`, with the same values as in `.env`. To change a value later: ⋯ → Edit → **Rotate value** → **Save new value**. Closing the dialog keeps the old value.
-3. **Import:** Flows → Import Flow, once per file. In every Telegram step choose the connection again: the export names it by its old internal id. Publish both flows.
-4. **Ids:** put each flow's id (the last part of its webhook URL) into `.env` as `WA1_FLOW_ID` and `TELEGRAM_WEBHOOK_FLOW_ID`, then run `deploy/activepieces/set-telegram-webhook.sh`.
+2. **ERPNext user:** `activepieces@welcome-aboard.example`, role WA Integration only, no welcome email. On its form: Settings → API Access → **Generate Keys** → **Copy token to clipboard** (the secret is shown once). The `<api_key>:<api_secret>` token goes into `.env` as `ERPNEXT_API_TOKEN`.
+3. **Variables:** Variables → New variable, `WA1_WEBHOOK_SECRET`, `TELEGRAM_WEBHOOK_SECRET` and `ERPNEXT_API_TOKEN`, with the same values as in `.env`. To change a value later: ⋯ → Edit → **Rotate value** → **Save new value**. Closing the dialog keeps the old value.
+4. **Import:** Flows → Import Flow, once per file. In every Telegram step choose the connection again: the export names it by its old internal id. Publish both flows.
+5. **Ids:** put each flow's id (the last part of its webhook URL) into `.env` as `WA1_FLOW_ID` and `TELEGRAM_WEBHOOK_FLOW_ID`, then run `deploy/activepieces/set-telegram-webhook.sh`.
 
 Import on a fresh instance is not tested yet (assumption).
 
@@ -69,4 +74,5 @@ The same cache sits in plain text in the Activepieces database, outside the encr
 - **JSON fields:** they start with `{}`. A token inserted after it becomes text, not an object. Leave only the token, for example `{{trigger['output']['body']['telegram']}}`.
 - **Variable references:** type `{{variables['NAME']}}` with the variable's name in it; Activepieces puts in the value at run time. Never paste the value itself into a step.
 - **Return Response body:** `{{step_2.output.body ?? step_2.output.response?.body}}` is evaluated as JavaScript. It returns Telegram's body on success and on a Telegram error ("Return Error as Output" on). `step_N` is the Custom API Call step of the same branch.
-- **Sample data:** the editor saves sample data only while Test Trigger is listening. A request sent before that is ignored.
+- **Sample data:** the editor saves sample data only while the trigger test is listening. A request sent before that is ignored. The button is **Test Trigger** on the first test and **Retest Step** once sample data exists. A published flow opens read-only and hides it: press **Edit flow** first.
+- **Continue on failure:** on piece steps 0.94 calls it **Add Error Handler**. The HTTP piece hides it and has its own On Failure setting.
