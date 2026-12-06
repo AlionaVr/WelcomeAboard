@@ -1,0 +1,25 @@
+# Host only (PLAN 7.2): dc.sh adds this file after compose.override.yaml when .env sets PUBLIC_DOMAIN.
+# ERPNext moves behind Caddy: no published port; the frontend joins welcome-aboard-proxy as "erpnext".
+# Start: deploy/dc.sh erpnext up -d   (the site is erp.<domain>, see deploy/lib.sh)
+
+services:
+  frontend:
+    ports: !reset []
+    environment:
+      # Caddy ends TLS: pass its X-Forwarded-Proto on, and take the client address from X-Forwarded-For
+      # only on Caddy's network (its other member, the Activepieces app, runs no flow code).
+      TRUST_UPSTREAM_FORWARDED_PROTO: "on"
+      UPSTREAM_REAL_IP_ADDRESS: ${PROXY_SUBNET:?run through deploy/dc.sh}
+    networks:
+      welcome-aboard-proxy:
+        aliases: [erpnext]
+
+  backend:
+    environment:
+      # gunicorn trusts X-Forwarded-Proto only from these peers; then cookies get Secure. Only the
+      # stack's own network reaches the backend, and the frontend's address is not fixed.
+      FORWARDED_ALLOW_IPS: "*"
+
+networks:
+  welcome-aboard-proxy:
+    external: true

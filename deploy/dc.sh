@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
 # Run docker compose for one Welcome Aboard stack with its files, project name and env files.
 #   deploy/dc.sh activepieces up -d
-#   deploy/dc.sh erpnext exec backend bench --site erp.localhost migrate
+#   deploy/dc.sh erpnext exec backend bench --site <site> migrate   (erp.localhost; on the host erp.<domain>)
+#   deploy/dc.sh caddy up -d          (host only)
 # Env files: .env at the repository root (secrets, never in git), then deploy/stack.env (pins, wins).
+# On the host, PUBLIC_DOMAIN in .env adds each stack's compose.host.yaml and allows the caddy stack.
 set -euo pipefail
 
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 usage() {
-  echo "usage: deploy/dc.sh <activepieces|erpnext> <docker compose arguments>" >&2
+  echo "usage: deploy/dc.sh <activepieces|erpnext|caddy> <docker compose arguments>" >&2
   exit 2
 }
 
@@ -35,11 +37,24 @@ case $stack in
       files+=("$DEPLOY_DIR/erpnext/compose.dev.yaml")
     fi
     ;;
+  caddy)
+    [[ -n $PUBLIC_DOMAIN ]] || die "caddy runs only on the host: set PUBLIC_DOMAIN in $ENV_FILE"
+    check_public_flow_id "$(env_value TELEGRAM_WEBHOOK_FLOW_ID)" "$(env_value WA1_FLOW_ID)"
+    files=("$DEPLOY_DIR/caddy/compose.yaml")
+    ;;
   *) usage ;;
 esac
 
-# Idempotent, and any subcommand (up, run, create) may need the network.
-ensure_shared_network
+# Idempotent, and any subcommand (up, run, create) may need the networks.
+ensure_network "$SHARED_NETWORK"
+if [[ -n $PUBLIC_DOMAIN ]]; then
+  ensure_network "$PROXY_NETWORK"
+  PROXY_SUBNET=$(proxy_subnet) || die "network $PROXY_NETWORK has no IPv4 subnet"
+  export PROXY_SUBNET
+  if [[ $stack != caddy ]]; then
+    files+=("$DEPLOY_DIR/$stack/compose.host.yaml")
+  fi
+fi
 
 file_args=()
 for file in "${files[@]}"; do

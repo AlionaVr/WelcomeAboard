@@ -3,21 +3,31 @@
 #   deploy/activepieces/wa1-test.sh send <chat_id>               test request with Approve and Reject buttons
 #   deploy/activepieces/wa1-test.sh edit <chat_id> <message_id>  mark it decided and drop the buttons
 #   deploy/activepieces/wa1-test.sh checks <chat_id>             refusals: wrong secret, unknown op, Telegram error
-# Reads WA1_WEBHOOK_SECRET and WA1_FLOW_ID from .env. Calls Activepieces on localhost, not through the tunnel.
+# Reads WA1_WEBHOOK_SECRET and WA1_FLOW_ID from .env. Calls Activepieces directly, never through the tunnel
+# or Caddy: locally on its 127.0.0.1 port, on the host on the app container's address.
 set -euo pipefail
 
 # shellcheck source=../lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
 require_env_file
 # Only the keys it needs, not exported: the Python and curl children never see the other secrets.
-secret=$(env_value WA1_WEBHOOK_SECRET || true)
-flow_id=$(env_value WA1_FLOW_ID || true)
-port=$(env_value ACTIVEPIECES_PORT || true)
+secret=$(env_value WA1_WEBHOOK_SECRET)
+flow_id=$(env_value WA1_FLOW_ID)
+port=$(env_value ACTIVEPIECES_PORT)
 
 usage() { die "usage: deploy/activepieces/wa1-test.sh send <chat_id> | edit <chat_id> <message_id> | checks <chat_id>"; }
 
 [[ -n $secret && -n $flow_id ]] || die "set WA1_WEBHOOK_SECRET and WA1_FLOW_ID in $ENV_FILE"
-url="http://127.0.0.1:${port:-8080}/api/v1/webhooks/$flow_id/sync"
+if [[ -n $PUBLIC_DOMAIN ]]; then
+  # The host publishes no Activepieces port and Caddy refuses WA-1; the host reaches container addresses.
+  app=$("$DEPLOY_DIR/dc.sh" activepieces ps -q app)
+  [[ -n $app ]] || die "the activepieces app container is not running"
+  addr=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' "$app" | awk '{print $1}')
+  base=http://$addr:80
+else
+  base=http://127.0.0.1:${port:-8080}
+fi
+url="$base/api/v1/webhooks/$flow_id/sync"
 request=ACR-TEST-00001
 
 # wa1 SECRET OP CHAT_ID [MESSAGE_ID]: POST one WA-1 call and print the HTTP status and the body.

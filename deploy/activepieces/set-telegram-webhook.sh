@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Point the Telegram bot at flow WA-2 through the current quick tunnel (Decision log: Tunnel).
+# Point the Telegram bot at flow WA-2: on the host at https://flows.<PUBLIC_DOMAIN> through Caddy,
+# locally through the current quick tunnel (Decision log: Tunnel).
 #   deploy/activepieces/set-telegram-webhook.sh          setWebhook, then show the webhook state
-#   deploy/activepieces/set-telegram-webhook.sh --info   only show the tunnel and webhook state
-# Run it after every tunnel start (the hostname changes). Reads the TELEGRAM_* keys from .env.
+#   deploy/activepieces/set-telegram-webhook.sh --info   only show the public URL and webhook state
+# Locally, run it after every tunnel start (the hostname changes). Reads the TELEGRAM_* keys from .env.
 # WA-2 uses the generic Webhook trigger: the Telegram piece's own trigger would set its own webhook and secret.
 set -euo pipefail
 
@@ -31,22 +32,43 @@ telegram() {
     -K <(printf 'url = "https://api.telegram.org/bot%s/%s"\n' "$TELEGRAM_BOT_TOKEN" "$1")
 }
 
+# http_code [curl options] URL: the HTTP status, 000 when there is no answer.
+http_code() {
+  local code
+  code=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "$@") || code=000
+  echo "$code"
+}
+
 host=
 health=000
-if host=$(tunnel_host); then
+if [[ -n $PUBLIC_DOMAIN ]]; then
+  host=flows.$PUBLIC_DOMAIN
+  echo "public URL: https://$host"
+elif host=$(tunnel_host); then
   echo "tunnel: https://$host"
-  health=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "https://$host/api/v1/health") || health=000
-  echo "Activepieces through the tunnel: HTTP $health"
 else
   host=
   echo "tunnel: unavailable (start it: deploy/dc.sh activepieces --profile tunnel up -d)"
+fi
+if [[ -n $host ]]; then
+  health=$(http_code "https://$host/api/v1/health")
+  echo "Activepieces at https://$host: HTTP $health"
 fi
 
 if [[ $mode == apply ]]; then
   [[ -n ${TELEGRAM_BOT_TOKEN:-} && -n ${TELEGRAM_WEBHOOK_SECRET:-} && -n ${TELEGRAM_WEBHOOK_FLOW_ID:-} ]] ||
     die "set TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET and TELEGRAM_WEBHOOK_FLOW_ID in $ENV_FILE"
-  [[ -n $host && $health == 200 ]] || die "the tunnel does not reach Activepieces yet; retry in a minute"
-  # Pending updates are kept: Telegram redelivers what arrived while the tunnel was down (PLAN E10).
+  check_public_flow_id "$TELEGRAM_WEBHOOK_FLOW_ID" "${WA1_FLOW_ID:-}"
+  [[ -n $host ]] || die "the tunnel is not running: deploy/dc.sh activepieces --profile tunnel up -d"
+  [[ $health == 200 ]] || die "https://$host does not reach Activepieces yet; retry in a minute"
+  if [[ -n $PUBLIC_DOMAIN ]]; then
+    # Caddy lets only WA-2's webhook through. Without the secret header WA-2 answers 200 and starts no run.
+    code=$(http_code -X POST -H 'Content-Type: application/json' --data '{}' \
+      "https://$host/api/v1/webhooks/$TELEGRAM_WEBHOOK_FLOW_ID")
+    [[ $code == 200 ]] || die "the WA-2 webhook answers HTTP $code: check TELEGRAM_WEBHOOK_FLOW_ID," \
+      "then deploy/dc.sh caddy up -d --force-recreate"
+  fi
+  # Pending updates are kept: Telegram redelivers what arrived while the webhook was unreachable (PLAN E10).
   body=$(WEBHOOK_URL="https://$host/api/v1/webhooks/$TELEGRAM_WEBHOOK_FLOW_ID" python3 -I -c 'import json, os
 print(json.dumps({"url": os.environ["WEBHOOK_URL"], "secret_token": os.environ["TELEGRAM_WEBHOOK_SECRET"],
                   "allowed_updates": ["message", "callback_query"]}))')

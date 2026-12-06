@@ -6,6 +6,9 @@ DEPLOY_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ENV_FILE=${WA_ENV_FILE:-$(dirname "$DEPLOY_DIR")/.env}
 # Docker network that links the stacks by name (erpnext <-> activepieces).
 SHARED_NETWORK=welcome-aboard
+# Host only: Caddy reaches the ERPNext frontend and the Activepieces app on this network.
+# A name of our own: a generic "proxy" network of another stack would bypass Caddy.
+PROXY_NETWORK=welcome-aboard-proxy
 
 # shellcheck source=stack.env
 . "$DEPLOY_DIR/stack.env"
@@ -30,10 +33,10 @@ load_secrets() {
   set +a
 }
 
-# env_value KEY: one value from the secrets file, without loading the rest.
+# env_value KEY: one value from the secrets file, without loading the rest; empty when the key is missing.
 env_value() {
   require_env_file
-  grep -E "^$1=" "$ENV_FILE" | tail -n 1 | cut -d= -f2-
+  { grep -E "^$1=" "$ENV_FILE" || true; } | tail -n 1 | cut -d= -f2-
 }
 
 ensure_frappe_docker() {
@@ -49,7 +52,32 @@ ensure_frappe_docker() {
     die "$FRAPPE_DOCKER_DIR is at $head, deploy/stack.env pins $FRAPPE_DOCKER_COMMIT"
 }
 
-ensure_shared_network() {
-  docker network inspect "$SHARED_NETWORK" >/dev/null 2>&1 ||
-    docker network create "$SHARED_NETWORK" >/dev/null
+ensure_network() {
+  docker network inspect "$1" >/dev/null 2>&1 || docker network create "$1" >/dev/null
 }
+
+# IPv4 subnet of the proxy network, the only source the ERPNext frontend takes X-Forwarded-For from.
+proxy_subnet() {
+  docker network inspect "$PROXY_NETWORK" --format '{{range .IPAM.Config}}{{println .Subnet}}{{end}}' |
+    grep -m 1 -F .
+}
+
+# check_public_flow_id ID WA1_ID: Caddy makes this flow's webhook public, so it must not be WA-1 or a typo.
+check_public_flow_id() {
+  [[ -z $1 ]] && return 0
+  [[ $1 =~ ^[0-9A-Za-z]{21}$ ]] || die "TELEGRAM_WEBHOOK_FLOW_ID must be a flow id: 21 letters and digits"
+  [[ $1 != "$2" ]] || die "TELEGRAM_WEBHOOK_FLOW_ID equals WA1_FLOW_ID: WA-1 would be public"
+}
+
+# Host mode (PLAN 7.2): PUBLIC_DOMAIN in the secrets file adds the host compose files and Caddy.
+# The site is then erp.<domain>: realtime accepts only a browser Host equal to the site name.
+PUBLIC_DOMAIN=
+if [[ -f $ENV_FILE ]]; then
+  PUBLIC_DOMAIN=$(env_value PUBLIC_DOMAIN)
+fi
+if [[ -n $PUBLIC_DOMAIN ]]; then
+  [[ $PUBLIC_DOMAIN =~ ^[a-z0-9-]+(\.[a-z0-9-]+)+$ ]] ||
+    die "PUBLIC_DOMAIN must be a bare lowercase domain such as example.com, without scheme or slash"
+  # Exported, because compose prefers the environment over deploy/stack.env.
+  export ERPNEXT_SITE=erp.$PUBLIC_DOMAIN
+fi

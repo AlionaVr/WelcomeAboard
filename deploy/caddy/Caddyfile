@@ -1,0 +1,46 @@
+# Public entry of the Welcome Aboard host (PLAN 7.2 item 3), started by compose.yaml next to this file.
+# Caddy gets and renews Let's Encrypt certificates for both names itself and redirects HTTP to HTTPS.
+# {$NAME} is an environment value from .env (compose.yaml passes PUBLIC_DOMAIN and TELEGRAM_WEBHOOK_FLOW_ID).
+{
+	# Only TCP 80 and 443 are published, so no HTTP/3 over UDP.
+	servers {
+		protocols h1 h2
+	}
+}
+
+(hsts) {
+	header Strict-Transport-Security "max-age=31536000"
+}
+
+erp.{$PUBLIC_DOMAIN} {
+	import hsts
+	# The frontend's nginx takes the client address from X-Forwarded-For (erpnext/compose.host.yaml).
+	reverse_proxy erpnext:8080
+}
+
+flows.{$PUBLIC_DOMAIN} {
+	import hsts
+
+	# Telegram calls only flow WA-2. ERPNext calls WA-1 over the internal network, so WA-1 and any
+	# other flow are refused here, with their /sync, /draft and /test routes.
+	@other_webhooks {
+		path /api/v1/webhooks /api/v1/webhooks/*
+		not path /api/v1/webhooks/{$TELEGRAM_WEBHOOK_FLOW_ID}
+	}
+	respond @other_webhooks 404
+
+	# Activepieces stores a large webhook body before the secret check (kept 30 days); Telegram's are KB.
+	@telegram path /api/v1/webhooks/{$TELEGRAM_WEBHOOK_FLOW_ID}
+	request_body @telegram {
+		max_size 1MB
+	}
+
+	# The first sign-up owns the platform, so it is never public; later ones need an invitation anyway.
+	@sign_up path /api/v1/authentication/sign-up /api/v1/authentication/sign-up/*
+	respond @sign_up 404
+
+	reverse_proxy activepieces:80 {
+		# The login rate limit keys on this header; a value the client sent is replaced.
+		header_up X-Real-IP {remote_host}
+	}
+}

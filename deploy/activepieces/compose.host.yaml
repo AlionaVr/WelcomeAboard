@@ -1,0 +1,24 @@
+# Host only (PLAN 7.2): dc.sh adds this file after compose.override.yaml when .env sets PUBLIC_DOMAIN.
+# Activepieces moves behind Caddy: no published port; the app joins welcome-aboard-proxy as "activepieces".
+# Start: deploy/dc.sh activepieces up -d   (Telegram reaches flows.<domain> through Caddy, no tunnel)
+# Caddy refuses sign-up, so the first (admin) sign-up goes through an SSH tunnel to the app container's IP.
+
+services:
+  app:
+    ports: !reset []
+    environment:
+      AP_FRONTEND_URL: https://flows.${PUBLIC_DOMAIN:?set in .env, see .env.example}
+      # Caddy sets it to the client address (Caddyfile); the local override reads Cloudflare's header.
+      AP_CLIENT_REAL_IP_HEADER: x-real-ip
+    networks:
+      welcome-aboard-proxy:
+        aliases: [activepieces]
+
+  # A quick tunnel would make every webhook and sign-up public past Caddy, so here it only prints its version.
+  cloudflared:
+    command: [version]
+    restart: "no"
+
+networks:
+  welcome-aboard-proxy:
+    external: true

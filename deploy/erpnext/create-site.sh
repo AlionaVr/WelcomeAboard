@@ -38,7 +38,12 @@ fi
 # No-op for an app that is already installed.
 bench --site "$site" install-app erpnext welcome_aboard
 # The browser URL: realtime accepts only a host equal to the site name, and absolute links use it.
-bench --site "$site" set-config host_name "http://$site:${ERPNEXT_PORT:-8000}"
+if [[ -n $PUBLIC_DOMAIN ]]; then
+  host_name=https://$site
+else
+  host_name=http://$site:${ERPNEXT_PORT:-8000}
+fi
+bench --site "$site" set-config host_name "$host_name"
 # The websocket checks sessions with the backend directly; the browser's origin does not resolve in a container.
 bench set-config -g webserver_host backend
 bench set-config -g -p webserver_port 8000

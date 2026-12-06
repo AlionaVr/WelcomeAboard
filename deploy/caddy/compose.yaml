@@ -1,0 +1,32 @@
+# Caddy, the host's only public entry (PLAN 7.2 item 3). Host only: needs PUBLIC_DOMAIN in .env.
+# Start: deploy/dc.sh caddy up -d   (DNS for erp.<domain> and flows.<domain> must point here first)
+# After a change to the Caddyfile or to TELEGRAM_WEBHOOK_FLOW_ID: deploy/dc.sh caddy up -d --force-recreate
+# Docker publishes ports past ufw, so these are the only published ports on the host.
+
+services:
+  caddy:
+    image: caddy:${CADDY_TAG:?}
+    restart: unless-stopped
+    # IPv4 only, like the DNS (A records): Docker relays IPv6 through a proxy, so every IPv6 client would
+    # reach Caddy with one gateway address and share one login rate limit.
+    ports:
+      - 0.0.0.0:80:80
+      - 0.0.0.0:443:443
+    environment:
+      PUBLIC_DOMAIN: ${PUBLIC_DOMAIN:?set in .env, see .env.example}
+      # Empty until flow WA-2 is imported: then no flow's webhook passes (Caddyfile).
+      TELEGRAM_WEBHOOK_FLOW_ID: ${TELEGRAM_WEBHOOK_FLOW_ID:-}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificates and the ACME account: losing them means new certificates and rate limits.
+      - data:/data
+      - config:/config
+    networks: [welcome-aboard-proxy]
+
+volumes:
+  data:
+  config:
+
+networks:
+  welcome-aboard-proxy:
+    external: true
