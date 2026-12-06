@@ -6,7 +6,7 @@ The files in `flows/` are UI exports, with secrets replaced by `<KEY>` placehold
 | Flow | File | Trigger | Does |
 |---|---|---|---|
 | WA-1 ERPNext to Telegram | `flows/wa-1-erpnext-to-telegram.json` | Catch Webhook, called on `/sync` | Sends or edits one Telegram message and returns Telegram's answer as is |
-| WA-2 Telegram inbound | `flows/wa-2-telegram-inbound.json` | Catch Webhook, set as the bot's webhook | Passes button presses and `/start` links to ERPNext and answers them; replies to other messages |
+| WA-2 Telegram inbound | `flows/wa-2-telegram-inbound.json` | Catch Webhook, set as the bot's webhook | Passes button presses and `/start` links to ERPNext and answers them; alerts the admin when ERPNext does not answer; replies to other messages |
 
 ## WA-1 contract
 
@@ -38,14 +38,23 @@ Telegram sends updates with the header `X-Telegram-Bot-Api-Secret-Token`. The tr
 
 - `callback_query` with data starting `wa|` (T38):
   - **Decide in ERPNext** (HTTP piece) posts the press to `http://erpnext:8080/api/method/welcome_aboard.api.decide_access_request` as the WA Integration user, header `Authorization: token {{variables['ERPNEXT_API_TOKEN']}}`. Body: `request`, `round` and `action` split from `wa|<request>|<round>|<action>`, plus `telegram_user_id`, `chat_id`, `message_id` and `callback_query_id` of the press. Timeout 10 s; On Failure: continue on all errors, so a failure comes back as data instead of stopping the run.
-  - Router **ERPNext answer**: `body.message.code` exactly `done`, `outdated`, `not_allowed` or `not_linked` → answer the press with ERPNext's `toast` and `show_alert` (Show Alert is a dynamic value). Anything else (no answer, non-2xx, unknown body; a missing field resolves to an empty string) → the unavailable alert (PLAN 3.3). The admin alert there comes in T20.
+  - Router **ERPNext answer**: `body.message.code` exactly `done`, `outdated`, `not_allowed` or `not_linked` → answer the press with ERPNext's `toast` and `show_alert` (Show Alert is a dynamic value). Anything else (no answer, non-2xx, unknown body; a missing field resolves to an empty string) → the unavailable branch below.
   - Both answers have Add Error Handler on, so a press Telegram no longer accepts ("query is too old") does not fail the run.
   - WA-2 never edits the message: after a decision ERPNext edits it through WA-1.
 - A message that starts with `/start` and is not just `/start` (T16), sent by Connect Telegram's deep link:
   - **Link in ERPNext** (HTTP piece) posts to `http://erpnext:8080/api/method/welcome_aboard.api.link_telegram` with the same header, timeout and On Failure as above. Body: `token` (the text after the first space, empty if none), `telegram_user_id`, `chat_id`, `chat_type` and `username` of the message.
-  - Router **ERPNext link answer**: `body.message.code` exactly `linked`, `token_invalid`, `already_linked_elsewhere` or `not_private` → send ERPNext's `reply` to the chat as plain text (Format: None, so names cannot break the markup). Anything else → the unavailable text (PLAN 3.3).
+  - Router **ERPNext link answer**: `body.message.code` exactly `linked`, `token_invalid`, `already_linked_elsewhere` or `not_private` → send ERPNext's `reply` to the chat as plain text (Format: None, so names cannot break the markup). Anything else → the unavailable branch below.
   - ERPNext does every check, including private chat and the one-time token; WA-2 only passes the message on.
+- `callback_query` with any other data (T20): answer it without text, so Telegram stops the spinner.
 - Anything else, `/start` alone included: a help text.
+
+**Unavailable branch** (T20, PLAN 3.3), the same for both ERPNext calls:
+
+1. Tell the person: the press gets a pop-up ("…so your choice may not be saved. Check this message in a minute…"), a `/start` gets "…Press Connect Telegram in Welcome Aboard again in a minute."
+2. **Alert admin** sends "Welcome Aboard: ERPNext did not answer … (HTTP <status>)" to the chat in the variable `ADMIN_CHAT_ID`. The status comes from the HTTP step: `0` means no answer at all (unknown host, refused, timeout), `403` a revoked key.
+3. Flow Helper **Fail Flow** ends the run as failed, so it stands out in the run history. The Community Edition sends no failure alerts of its own.
+
+Steps 1 and 2 have Add Error Handler on, so a failed answer or alert still reaches Fail Flow.
 
 `deploy/activepieces/set-telegram-webhook.sh` points the bot at WA-2. It uses the generic Webhook trigger because the Telegram piece's own trigger calls `setWebhook` itself, with its own secret and URL.
 
@@ -53,7 +62,7 @@ Telegram sends updates with the header `X-Telegram-Bot-Api-Secret-Token`. The tr
 
 1. **Connection:** Connections → New → Telegram Bot, name `welcome-aboard-bot`, token `TELEGRAM_BOT_TOKEN`.
 2. **ERPNext user:** `activepieces@welcome-aboard.example`, role WA Integration only, no welcome email. On its form: Settings → API Access → **Generate Keys** → **Copy token to clipboard** (the secret is shown once). The `<api_key>:<api_secret>` token goes into `.env` as `ERPNEXT_API_TOKEN`.
-3. **Variables:** Variables → New variable, `WA1_WEBHOOK_SECRET`, `TELEGRAM_WEBHOOK_SECRET` and `ERPNEXT_API_TOKEN`, with the same values as in `.env`. To change a value later: ⋯ → Edit → **Rotate value** → **Save new value**. Closing the dialog keeps the old value.
+3. **Variables:** Variables → New variable → **Create**, for `WA1_WEBHOOK_SECRET`, `TELEGRAM_WEBHOOK_SECRET`, `ERPNEXT_API_TOKEN` and `ADMIN_CHAT_ID`, with the same values as in `.env`. To change a value later: ⋯ → Edit → **Rotate value** → **Save new value**. Closing the dialog keeps the old value.
 4. **Import:** Flows → Import Flow, once per file. In every Telegram step choose the connection again: the export names it by its old internal id. Publish both flows.
 5. **Ids:** put each flow's id (the last part of its webhook URL) into `.env` as `WA1_FLOW_ID` and `TELEGRAM_WEBHOOK_FLOW_ID`, then run `deploy/activepieces/set-telegram-webhook.sh`.
 
@@ -81,3 +90,5 @@ WA-2's trigger output keeps every request header, so `TELEGRAM_WEBHOOK_SECRET` i
 - **Return Response body:** `{{step_2.output.body ?? step_2.output.response?.body}}` is evaluated as JavaScript. It returns Telegram's body on success and on a Telegram error ("Return Error as Output" on). `step_N` is the Custom API Call step of the same branch.
 - **Sample data:** the editor saves sample data only while the trigger test is listening. A request sent before that is ignored. The button is **Test Trigger** on the first test and **Retest Step** once sample data exists. A published flow opens read-only and hides it: press **Edit flow** first.
 - **Continue on failure:** on piece steps 0.94 calls it **Add Error Handler**. The HTTP piece hides it and has its own On Failure setting.
+- **Error handler branches:** Add Error Handler draws Success and Failure branches under the step. A step added inside one runs only in that case; add the next step with the **+** below the point where both branches join, so it runs either way.
+- **Send Text Message format:** it defaults to MarkdownV2, which rejects unescaped `(`, `.` or `-`. Set Format to None for plain texts.

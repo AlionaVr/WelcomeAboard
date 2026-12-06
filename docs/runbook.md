@@ -38,6 +38,7 @@ How to run Welcome Aboard on one machine (WSL with Docker), check it and operate
 | Tunnel and webhook | `deploy/activepieces/set-telegram-webhook.sh --info` | HTTP 200 through the tunnel; webhook URL on the current tunnel; no recent error |
 | WA-1 (ERPNext -> Telegram) | `deploy/activepieces/wa1-test.sh send <chat_id>` | HTTP 200 and Telegram's `{"ok":true,...}`; the message arrives with two buttons, and a press shows up as a run of WA-2 and gets ERPNext's toast: `not_linked` until your Telegram is connected, then `not_allowed` (the test request does not exist) |
 | WA-2 linking (Telegram -> ERPNext) | send `/start test-token` to the bot | the reply "This link has expired or was already used…" (ERPNext's `token_invalid`) |
+| WA-2 with ERPNext down (local) | `docker network disconnect welcome-aboard erpnext-frontend-1`, send `/start test-token`, then `docker network connect --alias erpnext --alias frontend welcome-aboard erpnext-frontend-1` | the reply "…temporarily unavailable…", an admin alert with HTTP 0 in the `ADMIN_CHAT_ID` chat, a failed WA-2 run; ERPNext itself stays up for the desk |
 | ERPNext -> Activepieces | `deploy/dc.sh erpnext exec queue-short curl -s http://activepieces/api/v1/health` | `{"status":"Healthy"}` |
 | Activepieces -> ERPNext | `deploy/dc.sh activepieces exec worker curl -s http://erpnext:8080/api/method/ping` | `{"message":"pong"}` |
 
