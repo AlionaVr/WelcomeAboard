@@ -1,13 +1,14 @@
 """Load docs/tasks.csv into the ERPNext tracker: project "Welcome Aboard" with its phases and tasks.
 
 Run by tracker/load.sh inside the backend container, from the sites directory, with the bench's Python:
-    ../env/bin/python load_tracker.py <site> <tasks.csv>
+    ../env/bin/python load_tracker.py <site> <tasks.csv> <owner>
 `bench execute` would do the same init/connect/commit, but it only imports installed apps.
 
 Idempotent: it creates what is missing and finds tasks by the plan ID at the start of their subject.
 The plan owns a task's subject, its Result and Done when paragraphs, its expected time, its parent and its
 Depends On rows (added, never removed), and a rerun brings them in line with the CSV. People own the rest:
 status, the Notes paragraph, comments and dates are never touched, and nothing is deleted.
+Tasks are written as the owner's user, so their history shows the owner (PLAN section 8); setup stays Administrator.
 All changes commit together at the end, or none on an error.
 """
 
@@ -42,7 +43,7 @@ a reason. Plan changes are comments that start with "Plan change:".</p>
 """
 
 
-def main(site, csv_path):
+def main(site, csv_path, owner):
     frappe.init(site=site, sites_path=".")
     frappe.connect()
     try:
@@ -51,6 +52,9 @@ def main(site, csv_path):
         enable_task_history(changes)
         setup_reader(changes)
         project = ensure_project(changes)
+        if owner == "Administrator" or not frappe.db.exists("User", {"name": owner, "enabled": 1}):
+            frappe.throw(f"TRACKER_OWNER must be an enabled user other than Administrator, not {owner!r}")
+        frappe.set_user(owner)
         load_tasks(project, rows, changes, warnings)
         frappe.db.commit()
     finally:
@@ -257,6 +261,6 @@ def text_of(fragment):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
-        sys.exit("usage: load_tracker.py <site> <tasks.csv>")
-    main(sys.argv[1], sys.argv[2])
+    if len(sys.argv) != 4:
+        sys.exit("usage: load_tracker.py <site> <tasks.csv> <owner>")
+    main(*sys.argv[1:4])
