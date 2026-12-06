@@ -3,7 +3,8 @@
 tracker/update.sh runs this with the bench's Python from sites/ (`bench execute` imports only installed apps).
 Input: a JSON list with one change per task, for example
     [{"id": "T13", "status": ["Working", "Pending Review"], "assign": true, "comment": "Plan change: ..."}]
-Each status is saved on its own, so the history shows the path; "Completed" needs "completed_on" (YYYY-MM-DD).
+Each status is saved on its own, so the history shows the path; "Completed" needs "completed_on" (YYYY-MM-DD)
+and records the owner as Completed By.
 A task already on the path continues from its current status. A rerun skips what is already done. All changes commit together at the end, or none on an error.
 """
 
@@ -63,6 +64,8 @@ def apply(tasks, change, owner):
             if not change.get("completed_on"):
                 frappe.throw(f"{plan_id}: Completed needs completed_on")
             doc.completed_on = change["completed_on"]
+            # ERPNext never fills completed_by; its "On Task Completion" energy point rule reads it.
+            doc.completed_by = owner
         doc.status = status
         doc.save()
         done.append(status)
