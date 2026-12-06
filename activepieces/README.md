@@ -6,7 +6,7 @@ The files in `flows/` are UI exports, with secrets replaced by `<KEY>` placehold
 | Flow | File | Trigger | Does |
 |---|---|---|---|
 | WA-1 ERPNext to Telegram | `flows/wa-1-erpnext-to-telegram.json` | Catch Webhook, called on `/sync` | Sends or edits one Telegram message and returns Telegram's answer as is |
-| WA-2 Telegram inbound | `flows/wa-2-telegram-inbound.json` | Catch Webhook, set as the bot's webhook | Passes button presses to ERPNext and answers them; replies to messages |
+| WA-2 Telegram inbound | `flows/wa-2-telegram-inbound.json` | Catch Webhook, set as the bot's webhook | Passes button presses and `/start` links to ERPNext and answers them; replies to other messages |
 
 ## WA-1 contract
 
@@ -41,8 +41,11 @@ Telegram sends updates with the header `X-Telegram-Bot-Api-Secret-Token`. The tr
   - Router **ERPNext answer**: `body.message.code` exactly `done`, `outdated`, `not_allowed` or `not_linked` → answer the press with ERPNext's `toast` and `show_alert` (Show Alert is a dynamic value). Anything else (no answer, non-2xx, unknown body; a missing field resolves to an empty string) → the unavailable alert (PLAN 3.3). The admin alert there comes in T20.
   - Both answers have Add Error Handler on, so a press Telegram no longer accepts ("query is too old") does not fail the run.
   - WA-2 never edits the message: after a decision ERPNext edits it through WA-1.
-- A message `/start <token>`: a placeholder reply. Linking comes in T16.
-- Anything else: a help text.
+- A message that starts with `/start` and is not just `/start` (T16), sent by Connect Telegram's deep link:
+  - **Link in ERPNext** (HTTP piece) posts to `http://erpnext:8080/api/method/welcome_aboard.api.link_telegram` with the same header, timeout and On Failure as above. Body: `token` (the text after the first space, empty if none), `telegram_user_id`, `chat_id`, `chat_type` and `username` of the message.
+  - Router **ERPNext link answer**: `body.message.code` exactly `linked`, `token_invalid`, `already_linked_elsewhere` or `not_private` → send ERPNext's `reply` to the chat as plain text (Format: None, so names cannot break the markup). Anything else → the unavailable text (PLAN 3.3).
+  - ERPNext does every check, including private chat and the one-time token; WA-2 only passes the message on.
+- Anything else, `/start` alone included: a help text.
 
 `deploy/activepieces/set-telegram-webhook.sh` points the bot at WA-2. It uses the generic Webhook trigger because the Telegram piece's own trigger calls `setWebhook` itself, with its own secret and URL.
 
@@ -67,6 +70,8 @@ deploy/activepieces/save-flow-export.sh ~/Downloads/<file>.json activepieces/flo
 The Telegram piece keeps its base URL, bot token included, in each Custom API Call step's form cache, so every export carries the token. The script replaces it, every other value from `.env` and anything shaped like a secret, refuses to write if one is left, and deletes the downloaded file after a clean write. From a worktree, point `WA_ENV_FILE` at the main checkout's `.env`.
 
 The same cache sits in plain text in the Activepieces database, outside the encrypted connection. Keep a database dump as secret as `.env`.
+
+WA-2's trigger output keeps every request header, so `TELEGRAM_WEBHOOK_SECRET` is in plain text in each run and in the saved sample data. With it anyone can forge a button press as any approver: treat an Activepieces login, the run history and a database dump as decision rights.
 
 ## Pitfalls seen while building
 

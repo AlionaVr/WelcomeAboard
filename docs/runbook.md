@@ -36,7 +36,8 @@ How to run Welcome Aboard on one machine (WSL with Docker), check it and operate
 | Apps on the site | `deploy/dc.sh erpnext exec backend bench --site erp.localhost list-apps` | frappe, erpnext, welcome_aboard |
 | Only local ports | `ss -ltn` | 8000 and 8080 on `127.0.0.1` only |
 | Tunnel and webhook | `deploy/activepieces/set-telegram-webhook.sh --info` | HTTP 200 through the tunnel; webhook URL on the current tunnel; no recent error |
-| WA-1 (ERPNext -> Telegram) | `deploy/activepieces/wa1-test.sh send <chat_id>` | HTTP 200 and Telegram's `{"ok":true,...}`; the message arrives with two buttons, and a press shows up as a run of WA-2 and gets ERPNext's toast (`not_allowed` for this test request) |
+| WA-1 (ERPNext -> Telegram) | `deploy/activepieces/wa1-test.sh send <chat_id>` | HTTP 200 and Telegram's `{"ok":true,...}`; the message arrives with two buttons, and a press shows up as a run of WA-2 and gets ERPNext's toast: `not_linked` until your Telegram is connected, then `not_allowed` (the test request does not exist) |
+| WA-2 linking (Telegram -> ERPNext) | send `/start test-token` to the bot | the reply "This link has expired or was already used…" (ERPNext's `token_invalid`) |
 | ERPNext -> Activepieces | `deploy/dc.sh erpnext exec queue-short curl -s http://activepieces/api/v1/health` | `{"status":"Healthy"}` |
 | Activepieces -> ERPNext | `deploy/dc.sh activepieces exec worker curl -s http://erpnext:8080/api/method/ping` | `{"message":"pong"}` |
 

@@ -176,7 +176,7 @@
                       }
                     },
                     "displayName": "Answer with ERPNext toast",
-                    "lastUpdatedDate": "2026-12-06T17:43:20.187Z"
+                    "lastUpdatedDate": "2026-12-06T18:14:30.102Z"
                   },
                   {
                     "name": "step_7",
@@ -220,7 +220,7 @@
                       }
                     },
                     "displayName": "Answer unavailable",
-                    "lastUpdatedDate": "2026-12-06T17:44:55.130Z"
+                    "lastUpdatedDate": "2026-12-06T18:14:30.103Z"
                   }
                 ],
                 "settings": {
@@ -271,10 +271,10 @@
                   "executionType": "EXECUTE_FIRST_MATCH"
                 },
                 "displayName": "ERPNext answer",
-                "lastUpdatedDate": "2026-12-06T17:40:49.168Z"
+                "lastUpdatedDate": "2026-12-06T18:14:30.102Z"
               },
               "displayName": "Decide in ERPNext",
-              "lastUpdatedDate": "2026-12-06T17:31:15.586Z"
+              "lastUpdatedDate": "2026-12-06T18:14:30.102Z"
             },
             {
               "name": "step_3",
@@ -283,50 +283,85 @@
               "valid": true,
               "settings": {
                 "input": {
-                  "auth": "{{connections['U6HC2RjQtUCDApIc0gKKv']}}",
-                  "format": "None",
-                  "chat_id": "{{trigger['output']['body']['message']['chat']['id']}}",
-                  "message": "Linking Telegram to Welcome Aboard is not available yet. Please try again later.",
-                  "reply_markup": {},
-                  "protect_content": false,
-                  "web_page_preview": false,
-                  "disable_notification": false
+                  "url": "http://erpnext:8080/api/method/welcome_aboard.api.link_telegram",
+                  "body": {
+                    "data": {
+                      "token": "{{trigger['output']['body']['message']['text'].split(' ')[1] || ''}}",
+                      "chat_id": "{{trigger['output']['body']['message']['chat']['id']}}",
+                      "username": "{{trigger['output']['body']['message']['from']['username']}}",
+                      "chat_type": "{{trigger['output']['body']['message']['chat']['type']}}",
+                      "telegram_user_id": "{{trigger['output']['body']['message']['from']['id']}}"
+                    }
+                  },
+                  "method": "POST",
+                  "headers": {
+                    "Authorization": "token {{variables['ERPNEXT_API_TOKEN']}}"
+                  },
+                  "timeout": "10",
+                  "authType": "NONE",
+                  "body_type": "json",
+                  "use_proxy": false,
+                  "authFields": {},
+                  "failureMode": "continue_all",
+                  "queryParams": {},
+                  "proxy_settings": {},
+                  "followRedirects": false,
+                  "response_is_binary": false
                 },
-                "pieceName": "@activepieces/piece-telegram-bot",
-                "actionName": "send_text_message",
-                "pieceVersion": "0.9.4",
+                "pieceName": "@activepieces/piece-http",
+                "actionName": "send_request",
+                "sampleData": {},
+                "pieceVersion": "0.13.5",
                 "propertySettings": {
-                  "format": {
+                  "url": {
                     "type": "MANUAL"
                   },
-                  "chat_id": {
+                  "body": {
+                    "type": "MANUAL",
+                    "schema": {
+                      "data": {
+                        "type": "JSON",
+                        "required": true,
+                        "displayName": "JSON Body"
+                      }
+                    }
+                  },
+                  "method": {
                     "type": "MANUAL"
                   },
-                  "message": {
+                  "headers": {
                     "type": "MANUAL"
                   },
-                  "instructions": {
+                  "timeout": {
                     "type": "MANUAL"
                   },
-                  "reply_markup": {
+                  "authType": {
                     "type": "MANUAL"
                   },
-                  "protect_content": {
+                  "body_type": {
                     "type": "MANUAL"
                   },
-                  "web_page_preview": {
+                  "use_proxy": {
                     "type": "MANUAL"
                   },
-                  "message_thread_id": {
+                  "authFields": {
+                    "type": "MANUAL",
+                    "schema": {}
+                  },
+                  "failureMode": {
                     "type": "MANUAL"
                   },
-                  "instructions_format": {
+                  "queryParams": {
                     "type": "MANUAL"
                   },
-                  "reply_to_message_id": {
+                  "proxy_settings": {
+                    "type": "MANUAL",
+                    "schema": {}
+                  },
+                  "followRedirects": {
                     "type": "MANUAL"
                   },
-                  "disable_notification": {
+                  "response_is_binary": {
                     "type": "MANUAL"
                   }
                 },
@@ -339,8 +374,197 @@
                   }
                 }
               },
-              "displayName": "Send Text Message",
-              "lastUpdatedDate": "2026-12-06T17:27:50.872Z"
+              "nextAction": {
+                "name": "step_8",
+                "skip": false,
+                "type": "ROUTER",
+                "valid": true,
+                "children": [
+                  {
+                    "name": "step_9",
+                    "skip": false,
+                    "type": "PIECE",
+                    "valid": true,
+                    "settings": {
+                      "input": {
+                        "auth": "{{connections['U6HC2RjQtUCDApIc0gKKv']}}",
+                        "format": "None",
+                        "chat_id": "{{trigger['output']['body']['message']['chat']['id']}}",
+                        "message": "{{step_3['output']['body']['message']['reply']}}",
+                        "reply_markup": {},
+                        "protect_content": false,
+                        "web_page_preview": false,
+                        "disable_notification": false
+                      },
+                      "pieceName": "@activepieces/piece-telegram-bot",
+                      "actionName": "send_text_message",
+                      "pieceVersion": "0.9.4",
+                      "propertySettings": {
+                        "format": {
+                          "type": "MANUAL"
+                        },
+                        "chat_id": {
+                          "type": "MANUAL"
+                        },
+                        "message": {
+                          "type": "MANUAL"
+                        },
+                        "instructions": {
+                          "type": "MANUAL"
+                        },
+                        "reply_markup": {
+                          "type": "MANUAL"
+                        },
+                        "protect_content": {
+                          "type": "MANUAL"
+                        },
+                        "web_page_preview": {
+                          "type": "MANUAL"
+                        },
+                        "message_thread_id": {
+                          "type": "MANUAL"
+                        },
+                        "instructions_format": {
+                          "type": "MANUAL"
+                        },
+                        "reply_to_message_id": {
+                          "type": "MANUAL"
+                        },
+                        "disable_notification": {
+                          "type": "MANUAL"
+                        }
+                      },
+                      "errorHandlingOptions": {
+                        "retryOnFailure": {
+                          "value": false
+                        },
+                        "continueOnFailure": {
+                          "value": false
+                        }
+                      }
+                    },
+                    "displayName": "Reply with ERPNext text",
+                    "lastUpdatedDate": "2026-12-06T18:26:18.607Z"
+                  },
+                  {
+                    "name": "step_10",
+                    "skip": false,
+                    "type": "PIECE",
+                    "valid": true,
+                    "settings": {
+                      "input": {
+                        "auth": "{{connections['U6HC2RjQtUCDApIc0gKKv']}}",
+                        "format": "None",
+                        "chat_id": "{{trigger['output']['body']['message']['chat']['id']}}",
+                        "message": "Welcome Aboard is temporarily unavailable. Nothing was changed, please press again in a minute.",
+                        "reply_markup": {},
+                        "protect_content": false,
+                        "web_page_preview": false,
+                        "disable_notification": false
+                      },
+                      "pieceName": "@activepieces/piece-telegram-bot",
+                      "actionName": "send_text_message",
+                      "pieceVersion": "0.9.4",
+                      "propertySettings": {
+                        "format": {
+                          "type": "MANUAL"
+                        },
+                        "chat_id": {
+                          "type": "MANUAL"
+                        },
+                        "message": {
+                          "type": "MANUAL"
+                        },
+                        "instructions": {
+                          "type": "MANUAL"
+                        },
+                        "reply_markup": {
+                          "type": "MANUAL"
+                        },
+                        "protect_content": {
+                          "type": "MANUAL"
+                        },
+                        "web_page_preview": {
+                          "type": "MANUAL"
+                        },
+                        "message_thread_id": {
+                          "type": "MANUAL"
+                        },
+                        "instructions_format": {
+                          "type": "MANUAL"
+                        },
+                        "reply_to_message_id": {
+                          "type": "MANUAL"
+                        },
+                        "disable_notification": {
+                          "type": "MANUAL"
+                        }
+                      },
+                      "errorHandlingOptions": {
+                        "retryOnFailure": {
+                          "value": false
+                        },
+                        "continueOnFailure": {
+                          "value": false
+                        }
+                      }
+                    },
+                    "displayName": "Reply unavailable",
+                    "lastUpdatedDate": "2026-12-06T18:27:50.426Z"
+                  }
+                ],
+                "settings": {
+                  "branches": [
+                    {
+                      "branchName": "Answered",
+                      "branchType": "CONDITION",
+                      "conditions": [
+                        [
+                          {
+                            "operator": "TEXT_EXACTLY_MATCHES",
+                            "firstValue": "{{step_3['output']['body']['message']['code']}}",
+                            "secondValue": "linked",
+                            "caseSensitive": true
+                          }
+                        ],
+                        [
+                          {
+                            "operator": "TEXT_EXACTLY_MATCHES",
+                            "firstValue": "{{step_3['output']['body']['message']['code']}}",
+                            "secondValue": "token_invalid",
+                            "caseSensitive": true
+                          }
+                        ],
+                        [
+                          {
+                            "operator": "TEXT_EXACTLY_MATCHES",
+                            "firstValue": "{{step_3['output']['body']['message']['code']}}",
+                            "secondValue": "already_linked_elsewhere",
+                            "caseSensitive": true
+                          }
+                        ],
+                        [
+                          {
+                            "operator": "TEXT_EXACTLY_MATCHES",
+                            "firstValue": "{{step_3['output']['body']['message']['code']}}",
+                            "secondValue": "not_private",
+                            "caseSensitive": true
+                          }
+                        ]
+                      ]
+                    },
+                    {
+                      "branchName": "Otherwise",
+                      "branchType": "FALLBACK"
+                    }
+                  ],
+                  "executionType": "EXECUTE_FIRST_MATCH"
+                },
+                "displayName": "ERPNext link answer",
+                "lastUpdatedDate": "2026-12-06T18:25:22.643Z"
+              },
+              "displayName": "Link in ERPNext",
+              "lastUpdatedDate": "2026-12-06T18:33:45.805Z"
             },
             {
               "name": "step_4",
@@ -406,7 +630,7 @@
                 }
               },
               "displayName": "Send Text Message",
-              "lastUpdatedDate": "2026-12-06T17:27:50.872Z"
+              "lastUpdatedDate": "2026-12-06T18:14:30.103Z"
             }
           ],
           "settings": {
@@ -453,9 +677,9 @@
             "executionType": "EXECUTE_FIRST_MATCH"
           },
           "displayName": "Route by update type",
-          "lastUpdatedDate": "2026-12-06T17:27:50.869Z"
+          "lastUpdatedDate": "2026-12-06T18:14:30.101Z"
         },
-        "lastUpdatedDate": "2026-12-06T17:27:50.869Z",
+        "lastUpdatedDate": "2026-12-06T18:14:30.101Z",
         "type": "PIECE_TRIGGER",
         "settings": {
           "sampleData": {},
