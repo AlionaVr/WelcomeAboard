@@ -489,7 +489,7 @@ Result codes and toasts (`answerCallbackQuery`):
 | `outdated` | Authorized presser (3.5), and the callback round ≠ current round or the action is no longer open (double press, already decided, cancelled, expired, reassigned) | The current status line, e.g. "Already rejected by Maria Ivanova · 14:02" | no if the presser made that decision, otherwise yes |
 | `not_allowed` | The presser is neither the current approver nor the user the pressed message was sent to, the callback data names another request than the pressed message, or the workflow refused (own request, inactive employee or service). Reveals nothing about the request | "You cannot decide on this request" | yes |
 | `not_linked` | The Telegram id is not linked | "Your Telegram account is not linked to Welcome Aboard" | yes |
-| `unavailable` (set by AP) | ERPNext unreachable | "Temporarily unavailable, nothing changed, try again" | yes |
+| `unavailable` (set by AP) | ERPNext unreachable or an unknown answer (3.3) | "Welcome Aboard is temporarily unavailable. Nothing was changed, please press again in a minute." | yes |
 
 After `outdated`, `sync_messages` re-renders the pressed message. `not_allowed` and `not_linked` never touch the message: it belongs to someone else. A new workflow state adds a status line, not a code.
 
@@ -505,6 +505,7 @@ Callback data is **not** trusted: a modified client can send any data. Authoriza
 - Caller must be the WA Integration user.
 - Steps (inbound pipeline, 2.10): resolve the presser (else `not_linked`) → locate the request from the pressed message's outbox row (chat id + message id); `request` from the callback data must match it (else `not_allowed`) and is used alone only for an orphan message (E15) → lock the request and read it fresh → authorize: the presser is the current approver or the user the located row was sent to (else `not_allowed`) → round and action still open (else `outdated`) → `apply_workflow` as the presser → `done`, or `not_allowed` when the workflow or `validate_transition` refuses. Authorization comes before the `outdated` check, so a stranger learns nothing about a request's state.
 - Business outcomes return HTTP 200 with a `code`. Only real failures return 5xx. This keeps Activepieces runs green for "already decided".
+- Answer body: `{"message": {"code": "done|outdated|not_allowed|not_linked", "toast": "…", "show_alert": true|false}}`. WA-2 passes `toast` and `show_alert` to `answerCallbackQuery` unchanged, so every text except the unavailable one lives in ERPNext (T38).
 
 `POST /api/method/welcome_aboard.api.link_telegram`: `token`, `telegram_user_id`, `chat_id`, `chat_type`, `username` → `linked | token_invalid | already_linked_elsewhere | not_private` (an expired token is simply gone from the cache, so it is invalid; `not_private` also deletes the token, E37). On success, the user's rows of Pending requests that have no `message_id` (Waiting for Link, failed sends) are re-queued for the new chat. Rows whose `message_id` belongs to another chat become Dropped: Telegram counts message ids per chat, so editing one in the new chat would overwrite an unrelated message. `sync_messages` then adds a fresh message for any Pending request that has no live row in the new chat (E12, E13).
 
