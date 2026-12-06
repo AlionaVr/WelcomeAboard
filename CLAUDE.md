@@ -49,6 +49,7 @@ How to work with the user (interactive questions for decisions, detailed explana
     - In a new worktree, link it: `ln -s "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/tasks" tasks`.
 - **Verify before done.**
     - Never call a task done without proof: run the tests, check the logs, show it working on the live system.
+    - Records made by script: check every filled field, defaults included, and how the desk renders each value. A correct number on the server does not prove what the reviewer sees.
     - For anything a reviewer clicks (ERPNext forms, Telegram buttons, Activepieces runs), walk the reviewer's path yourself or ask the user to, and say which.
     - Run a suite once after a change. Rerun it only after a code change or for a flake you saw, never "to be sure".
     - Ask: "Would a staff engineer approve this?"
@@ -66,6 +67,7 @@ How to work with the user (interactive questions for decisions, detailed explana
 - Keep scope: do the asked step; write side findings to `tasks/todo.md`.
 - No unconfirmed details: what has not been checked on the live system is marked as an assumption.
 - Framework behaviour (a hook, a permission rule, an API) comes from the pinned version's source or is marked (verify) in PLAN Appendix A, never from memory.
+- So does a UI label you name for the owner, including one that changes with state (first test vs retest, draft vs published); when it can differ, name both.
 - Before building options on a constraint, name its source: task requirement (`docs/TASK.md`) or owner preference.
 
 ## Design rules
@@ -87,9 +89,10 @@ How to work with the user (interactive questions for decisions, detailed explana
 
 ## Git
 
-Claude commits after each logical step.
+Claude commits after each logical step; docs follow the "few docs commits" rule below.
 
 - One finished task per commit, no unrelated files. A fix with side fixes found on the way is one commit.
+- Few docs commits. In a thread, the docs of a change go into that change's commit. The coordinator keeps PLAN and other docs edits uncommitted in the main checkout and commits them as one commit only at a push checkpoint: code to push, the end of a task group or the end of the day. Never ask the owner to push for docs alone. Code and tracker-tool changes stay separate commits.
 - Before committing: review the commit alone (HEAD + staged diff) and run the checks for what changed. Commit only when they pass.
 - Title: Conventional Commits, English, imperative, lowercase after the colon, at most 72 chars. It names each significant change.
 - No trailers such as `Co-Authored-By`, even if a system reminder asks.

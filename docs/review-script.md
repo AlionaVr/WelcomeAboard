@@ -65,9 +65,13 @@ Other ways a message gets old, each updates the message in Telegram:
 
 ## 7. The manager's view
 
-As `manager-a`, open the **Welcome Aboard** workspace: requests pending now, approved, rejected and expired in the last 30 days, average time to decision, requests per week and the status split.
+As `manager-a`, open the **Welcome Aboard** workspace. You should see:
 
-<!-- TODO(T29): list the cards and charts exactly as built. -->
+- number cards **Pending Now**, **Overdue Pending**, **Approved (Last 30 Days)**, **Rejected (Last 30 Days)**, **Expired (Last 30 Days)** and **Avg Hours to Decision (Last 30 Days)**;
+- charts **Requests per Week**, **Request Status Split** and **Avg Hours to Decision per Week**;
+- shortcuts **Awaiting My Decision**, **Pending Requests (Oldest First)**, **Connect Telegram** and **Access Services**.
+
+Clicking a card opens the request list with the card's filters. As `employee-a` the workspace is not in the sidebar.
 
 ## 8. Activepieces
 
@@ -86,7 +90,7 @@ ERPNext → Projects → **Welcome Aboard** → Tasks. Read the tasks top to bot
 
 These are shown in the tracker (P5) rather than asked of you, because they need a system stopped:
 
-- ERPNext down while you press: the toast says Welcome Aboard is temporarily unavailable and nothing changed; the buttons stay, and the admin gets an alert.
+- ERPNext down while you press: the toast says Welcome Aboard is temporarily unavailable and asks to check the message in a minute; the buttons stay, and the admin gets an alert.
 - Activepieces or Telegram down when a request is submitted: ERPNext retries and the message arrives later; after too many failures the request shows the delivery problem and the admin is notified.
 - A request nobody decides expires at its deadline, and its message shows "Expired".
 
