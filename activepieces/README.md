@@ -60,13 +60,13 @@ Steps 1 and 2 have Add Error Handler on, so a failed answer or alert still reach
 
 ## Set up on a new instance
 
-1. **Connection:** Connections → New → Telegram Bot, name `welcome-aboard-bot`, token `TELEGRAM_BOT_TOKEN`.
+1. **Connection:** Connections → **New Connection** → Telegram Bot, Connection Name `welcome-aboard-bot`, Bot Token `TELEGRAM_BOT_TOKEN` → **Save**.
 2. **ERPNext user:** `activepieces@welcome-aboard.example`, role WA Integration only, no welcome email. On its form: Settings → API Access → **Generate Keys** → **Copy token to clipboard** (the secret is shown once). The `<api_key>:<api_secret>` token goes into `.env` as `ERPNEXT_API_TOKEN`.
 3. **Variables:** Variables → New variable → **Create**, for `WA1_WEBHOOK_SECRET`, `TELEGRAM_WEBHOOK_SECRET`, `ERPNEXT_API_TOKEN` and `ADMIN_CHAT_ID`, with the same values as in `.env`. To change a value later: ⋯ → Edit → **Rotate value** → **Save new value**. Closing the dialog keeps the old value.
-4. **Import:** Flows → Import Flow, once per file. In every Telegram step choose the connection again: the export names it by its old internal id. Publish both flows.
-5. **Ids:** put each flow's id (the last part of its webhook URL) into `.env` as `WA1_FLOW_ID` and `TELEGRAM_WEBHOOK_FLOW_ID`, then run `deploy/activepieces/set-telegram-webhook.sh`.
+4. **Import:** Automations → **Import** → **Import Flow** (in an empty project: Build a Flow → **Import**), Flow: one file → **Import**; the flow opens in the editor. Do it for both files; the browser takes them from your local checkout, so check out the commit you deploy. Then pick `welcome-aboard-bot` in the Connection field of every Telegram step: the export names the connection by the old instance's internal id, so on a new instance the field shows "Connection not found". WA-1 has 2 such steps (both Custom API Call), WA-2 has 8 (Answer with ERPNext toast, Answer unavailable, Alert admin, Reply with ERPNext text, Reply unavailable, Alert admin (link), Answer other button, Send Text Message). Variables need nothing: steps find them by name. Then **Publish** each flow.
+5. **Ids:** put each flow's id (the last part of its webhook URL) into `.env` as `WA1_FLOW_ID` and `TELEGRAM_WEBHOOK_FLOW_ID`. In ERPNext, Welcome Aboard Settings: **Outbound Webhook URL** `http://activepieces/api/v1/webhooks/<WA1_FLOW_ID>/sync`, **Shared Secret** `WA1_WEBHOOK_SECRET`, Save. Then run `deploy/activepieces/set-telegram-webhook.sh`.
 
-Import on a fresh instance is not tested yet (assumption).
+Import tested on the local instance (2026-12-06): copies of both files came out as valid drafts equal to the exports, found all four variables and ran through `/draft/sync` (WA-1 reached Telegram, WA-2 got ERPNext's answer). The old connection exists locally, so the "Connection not found" re-pick comes from the 0.94 UI source and is first done on the host.
 
 ## Export after a change
 
