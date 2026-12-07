@@ -73,10 +73,10 @@ Rollback until step 7: start the local Activepieces (and the local ERPNext if it
    - `TELEGRAM_BOT_TOKEN`, `ADMIN_CHAT_ID` and `ERPNEXT_API_TOKEN` copied from the local `.env`: the restored ERPNext keeps the integration user and its key. All three are replaced after the review (PLAN 7.4);
    - `WA1_FLOW_ID`, `TELEGRAM_WEBHOOK_FLOW_ID` and `ACTIVEPIECES_PORT` empty for now.
 2. **Start.** `deploy/dc.sh activepieces up -d`, then wait until `deploy/dc.sh activepieces ps` shows `app` as `healthy`.
-3. **First admin through an SSH tunnel.** Caddy answers 404 on sign-up (AP5), so the first account, which owns the platform, is made past Caddy. Rootless Docker hides container addresses from the host, so a throwaway proxy publishes the app on the host's loopback for the sign-up only:
-   - on the host: `docker run --rm -d --name wa-signup --network welcome-aboard-proxy -p 127.0.0.1:8081:8081 "caddy:$(sed -n 's/^CADDY_TAG=//p' deploy/stack.env)" caddy reverse-proxy --from :8081 --to activepieces:80`;
-   - in WSL: `ssh -N -L 8081:127.0.0.1:8081 <user>@<host>`, leave it running and open http://localhost:8081. With no user yet the page shows "Create your account": First Name, Last Name, Email, Password, then **Sign up**. Stop the tunnel with Ctrl+C;
-   - on the host: `docker rm -f wa-signup`, so the app is reachable only through Caddy again;
+3. **First admin through an SSH tunnel.** Caddy answers 404 on sign-up (AP5), so the first account, which owns the platform, is made past Caddy, through a throwaway proxy on a unix socket in the owner's home. The owner's user cannot open TCP connections to the host's loopback, but sshd forwards to a socket it can open (both checked 2026-12-07):
+   - on the host: `deploy/activepieces/signup-tunnel.sh up`. It prints the SSH command for WSL;
+   - in WSL: that command, `ssh -N -L 8081:<home>/.wa-signup/signup.sock <user>@<host>`; leave it running and open http://localhost:8081. With no user yet the page shows "Create your account": First Name, Last Name, Email, Password, then **Sign up**. Stop the tunnel with Ctrl+C;
+   - on the host: `deploy/activepieces/signup-tunnel.sh down`, so the app is reachable only through Caddy again;
    - from now on sign in at `https://flows.<domain>`.
 4. **Activepieces setup.** Steps 1, 3 and 4 of "Set up on a new instance" in [activepieces/README.md](../activepieces/README.md): the Telegram connection, the four variables with the values from the host's `.env`, then import of both flows, the connection picked again in every Telegram step, and **Publish**. Skip step 2: the restored ERPNext has the user and its key.
 5. **Flow ids and Caddy.** Put each flow's id into the host's `.env` as `WA1_FLOW_ID` and `TELEGRAM_WEBHOOK_FLOW_ID`. The id is the last part of the webhook URL in the flow's Catch Webhook step, and the part after `/flows/` in the editor's address. Then `deploy/dc.sh caddy up -d --force-recreate`, so Caddy lets WA-2's path through.
