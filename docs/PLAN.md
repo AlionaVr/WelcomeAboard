@@ -807,7 +807,7 @@ Tracker conventions:
 | **P0** | **Planning** | | | | |
 | T01 | Project plan and decisions | `docs/PLAN.md` with the Decision log | Forks F1–F11 and open questions decided; plan reviewed | — | M |
 | **P1** | **Infrastructure** | | | | |
-| T02 | Server baseline | Hardened host with Docker, deploy key installed (7.0) | SSH by key only, ufw 22/80/443 only, swap on, outbound checks pass | T01, host chosen | S |
+| T02 | Server baseline | The owner's server, whose base its admin manages: rootless Docker for the project user, the project's SSH key installed (Decision log: Host; 7.0) | SSH by key works, outbound checks pass, only the admin's proxy faces the internet and our ports listen on loopback (checked from outside) | T01, host chosen | S |
 | T03 | Domain and DNS | `erp.` and `flows.` names; the server admin sets the A records (Decision log: Host) | Both resolve to the host | T01 | S |
 | T11 | App repository skeleton | Public repo `welcome_aboard` with a minimal Frappe app (hooks, modules, pyproject) on branch `main` (Q12a) | The T04 image installs the app from `apps.json` (branch `main`) | T01 | S |
 | T04 | Install ERPNext (frappe_docker, custom image) | Custom image with erpnext + welcome_aboard, site with both apps, Company set up, bind mount and `developer_mode`; ports on `127.0.0.1` only (Decision log: Local) | Site answers on `http://erp.localhost:8000`; scheduler and queue containers healthy; `bench` works through `docker compose exec`; a Python change in the host clone is live after a container restart | T11 | M |
@@ -815,6 +815,7 @@ Tracker conventions:
 | T06 | Reverse proxy and HTTPS | Our Caddy behind the server admin's Caddy, which holds 80/443 and the certificates (Decision log: Proxy); ours is the only container with a published port (7.2). ERPNext and Activepieces move behind it: `proxy` network, upstream `ports:` removed | `erp.<domain>` and `flows.<domain>` open with valid TLS, HTTP→HTTPS; our Caddy's port and `:8080` do not answer from outside | T02, T03, T04, T05 | M |
 | T30 | Uptime monitoring | External checks for both URLs (7.6) | An alert arrives when a URL goes down | T06 | S |
 | T07 | Tracker setup | Project "Welcome Aboard" loaded from `docs/tasks.csv` (generated from this table) by a small idempotent script run with the bench's Python inside `backend` (`tracker/load.sh`; `bench execute` imports only installed apps): it creates the tasks with the ID in the subject, then sets parent tasks and Depends On by looking the IDs up. A one-pass Data Import cannot do this: Task names are generated and the links point at tasks that do not exist yet. P0–P1 backfilled | Reviewer account can read the project; every task has its parent and dependencies | T04 | S |
+| T39 | Tracker over REST | `tracker/load.sh` and `update.sh` reach the host ERPNext over its REST API as the owner (Java client, owner's API token) (Decision log: Tracker remote) | Load reruns with 0 changes on the host; an update shows the owner in history, comments and Assign To | T07 | M |
 | T08 | Local backups | Host cron: daily ERPNext backup and nightly Activepieces `pg_dump`, 7-day rotation (7.5) | Fresh files appear on schedule and old ones rotate | T04, T05 | S |
 | **P2** | **Telegram transport** | | | | |
 | T09 | Activepieces flows v1 | WA-1 complete (send/edit, raw Telegram result, header auth); WA-2 skeleton (auth, router, `answerCallbackQuery`, `/start` and help branches); bot webhook set. Former T18 merged here | Appendix A items for Activepieces and Telegram confirmed or replaced (result in the Decision log); a test message with buttons is sent and a press reaches WA-2 | T05 | M |
@@ -925,7 +926,7 @@ Confirmed on the pinned version (Frappe v15.130.0, ERPNext v15.128.0) on 2026-12
 - A Number Card shortens a non-Count result with `shorten_number`, which rounds 2.507143 to "3"; Show Full Number keeps the decimals (T29, source).
 - Energy points (Decision log: Energy): `process_energy_points` runs on every `on_change` and skips patches, install, migrate and import, so there is no backfill. A Custom rule is checked on every save; Apply Only Once gives one log per rule and document. Points go only to enabled users other than Administrator, and a cancel reverts them. `install_app` marks every patch of the app as done before `after_install`, so the setting is turned on by `after_install` on a fresh site and by the patch on an existing one (T17 follow-up, source). The bell notification and the realtime alert are after-commit, so a rolled-back save sends nothing (T29 follow-up, source and live rolled back).
 - Notification event Save with `doc.has_value_changed("status")` covers newly inserted rows; Value Change never fires on insert. The status test comes first in the condition, because Frappe validates the condition against a plain dict (T17, source and live).
-- ERPNext never fills Task `completed_by`, and its "On Task Completion" rule reads it, so `tracker/update_task.py` sets it to the owner (source, live rolled back).
+- ERPNext never fills Task `completed_by`, and its "On Task Completion" rule reads it, so `tracker/update.sh` sets it to the owner (`Update.java` since T39; source, live rolled back).
 - Turning energy points on adds a Reviews block to every form's sidebar and weekly and monthly summary emails for users with energy-point email on (source).
 - Deleting the latest document lowers its naming series (`naming.revert_series_if_last`, called from `delete_doc`), so the next document reuses the name (source; R2).
 
@@ -1026,7 +1027,7 @@ The Frappe app lives in its own repository `welcome_aboard` (Q12), referenced fr
 docs/            PLAN.md, runbook.md, review-script.md, tasks.csv (generated from section 8)
 deploy/          host-bootstrap.sh, erpnext/ (compose, apps.json), activepieces/ (compose), caddy/Caddyfile, backup/
 activepieces/    flows/*.json (exported flows, no secrets)
-tracker/         PlanToCsv.java (section 8 table -> docs/tasks.csv, JDK 21 single file), load_tracker.py + load.sh (idempotent loader, T07)
+tracker/         PlanToCsv.java (section 8 table -> docs/tasks.csv, JDK 21 single file), pom.xml + src (REST client run as the owner, T39), load.sh (idempotent loader, T07), update.sh, lib.sh
 java/            e2e/ (stretch, T31)
 .env.example
 ```
