@@ -24,6 +24,7 @@ How to work with the user (interactive questions for decisions, detailed explana
 
 - The submission is links to live systems, not code. This repository keeps everything needed to reproduce and explain the system: deployment scripts, custom code, Activepieces flow exports, decision notes.
 - Target environment, for now: Docker Compose locally in WSL (Docker installed, ~7.7 GB RAM), ports on `127.0.0.1` only; "live" means this local stack until a public host exists. The host (owner's server or Google Cloud) comes before submission (PLAN Decision log: Host).
+- The host runs rootless Docker; the owner has no sudo; root steps go to the server admin, asked explicitly.
 - ERPNext is the source of truth, Activepieces is transport only. Request state must not live in Activepieces or Telegram.
 - Edge cases are half of the grade (button pressed twice, stale message, wrong person presses the button, one of the systems is down, self-approval). For every step, consider what happens if it runs twice, does not run, or is run by the wrong person.
 
