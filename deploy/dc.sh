@@ -49,8 +49,9 @@ esac
 ensure_network "$SHARED_NETWORK"
 if [[ -n $PUBLIC_DOMAIN ]]; then
   ensure_network "$PROXY_NETWORK"
-  PROXY_SUBNET=$(proxy_subnet) || die "network $PROXY_NETWORK has no IPv4 subnet"
-  export PROXY_SUBNET
+  PROXY_SUBNET=$(proxy_ipam Subnet) || die "network $PROXY_NETWORK has no IPv4 subnet"
+  PROXY_GATEWAY=$(proxy_ipam Gateway) || die "network $PROXY_NETWORK has no IPv4 gateway"
+  export PROXY_SUBNET PROXY_GATEWAY
   if [[ $stack != caddy ]]; then
     files+=("$DEPLOY_DIR/$stack/compose.host.yaml")
   fi

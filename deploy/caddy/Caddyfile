@@ -1,24 +1,33 @@
-# Public entry of the Welcome Aboard host (PLAN 7.2 item 3), started by compose.yaml next to this file.
-# Caddy gets and renews Let's Encrypt certificates for both names itself and redirects HTTP to HTTPS.
-# {$NAME} is an environment value from .env (compose.yaml passes PUBLIC_DOMAIN and TELEGRAM_WEBHOOK_FLOW_ID).
+# Our Caddy, behind the server admin's Caddy (PLAN 7.2 item 3), started by compose.yaml next to this file.
+# The admin's Caddy ends TLS for both names, redirects HTTP to HTTPS and forwards here over plain HTTP,
+# Host header kept. Every routing rule stays here.
+# {$NAME} is an environment value from compose.yaml (PUBLIC_DOMAIN, TELEGRAM_WEBHOOK_FLOW_ID, PROXY_GATEWAY).
 {
-	# Only TCP 80 and 443 are published, so no HTTP/3 over UDP.
 	servers {
-		protocols h1 h2
+		protocols h1
+		# Only the admin's Caddy names the client: connections through the published port come from the
+		# network gateway. Strict takes the rightmost address it added, not one a client sent.
+		trusted_proxies static {$PROXY_GATEWAY}/32
+		trusted_proxies_strict
 	}
 }
 
 (hsts) {
-	header Strict-Transport-Security "max-age=31536000"
+	# Plain HTTP here, but the browser gets it over HTTPS from the admin's Caddy. Deferred (>), so it
+	# replaces the ERPNext frontend's own header instead of adding a second one.
+	header >Strict-Transport-Security "max-age=31536000"
 }
 
-erp.{$PUBLIC_DOMAIN} {
+http://erp.{$PUBLIC_DOMAIN} {
 	import hsts
-	# The frontend's nginx takes the client address from X-Forwarded-For (erpnext/compose.host.yaml).
-	reverse_proxy erpnext:8080
+	# Frappe takes the first X-Forwarded-For address and the frontend appends to it, so send only the
+	# checked client. X-Forwarded-Proto (https) passes as the admin's Caddy set it.
+	reverse_proxy erpnext:8080 {
+		header_up X-Forwarded-For {client_ip}
+	}
 }
 
-flows.{$PUBLIC_DOMAIN} {
+http://flows.{$PUBLIC_DOMAIN} {
 	import hsts
 
 	# Telegram calls only flow WA-2. ERPNext calls WA-1 over the internal network, so WA-1 and any
@@ -41,6 +50,6 @@ flows.{$PUBLIC_DOMAIN} {
 
 	reverse_proxy activepieces:80 {
 		# The login rate limit keys on this header; a value the client sent is replaced.
-		header_up X-Real-IP {remote_host}
+		header_up X-Real-IP {client_ip}
 	}
 }

@@ -1,6 +1,6 @@
 # Runbook
 
-How to run Welcome Aboard on one machine (WSL with Docker), check it and operate it. Until a host exists, this is the only environment (Decision log: Local). Of the host steps, only the Activepieces part of the move is here ("Host: Activepieces"); Caddy, DNS, firewall, the ERPNext move and cron backups are not here yet.
+How to run Welcome Aboard on one machine (WSL with Docker), check it and operate it. Until a host exists, this is the only environment (Decision log: Local). Of the host steps, only the proxy ("Host: proxy") and the Activepieces part of the move ("Host: Activepieces") are here; the ERPNext move and cron backups are not here yet.
 
 ## What runs
 
@@ -52,6 +52,16 @@ How to run Welcome Aboard on one machine (WSL with Docker), check it and operate
 - **After every tunnel restart** (WSL restart, `up` that recreates `cloudflared`): run `deploy/activepieces/set-telegram-webhook.sh` again. Telegram keeps undelivered updates for 24 h and redelivers them.
 - **New image:** bump `CUSTOM_TAG` in `deploy/stack.env`, run `build-image.sh`, then `deploy/dc.sh erpnext up -d` and `bench --site erp.localhost migrate`.
 
+## Host: proxy
+
+Two layers (PLAN 7.2 item 3). The server admin's Caddy holds 80/443 and the certificates, redirects HTTP to HTTPS and forwards `erp.<domain>` and `flows.<domain>` to our Caddy at `127.0.0.1:<CADDY_HOST_PORT>` (`deploy/stack.env`). Ours serves plain HTTP and keeps every routing rule.
+
+1. **The admin's part**, one request: A records `erp` and `flows` → the host's public IPv4, no AAAA; in the admin's Caddyfile `erp.<domain>, flows.<domain> { reverse_proxy 127.0.0.1:<CADDY_HOST_PORT> }`, with no header changes: Caddy's default `X-Forwarded-For`, `-Proto` and `-Host` are what ours reads.
+2. **Start.** `deploy/dc.sh caddy up -d`. Until step 5 of "Host: Activepieces" no webhook passes.
+
+- **Client address.** Every connection through the published port arrives from the proxy network's gateway, so our Caddy takes `X-Forwarded-For` only from that address (`trusted_proxies`) and passes on the address the admin's Caddy saw. The client address travels in that header, so it does not matter that the rootless builtin port driver hides the TCP source: no slirp4netns drop-in is needed. Any process on the host can reach the port and name a client address: that is the host's own trust level.
+- **No loopback for the owner's user.** On this host it cannot connect to `127.0.0.1` (refused, likely a firewall rule; checked 2026-12-07), so host-side checks go through the public names: its connections to the host's public IP on 443 do go through.
+
 ## Host: Activepieces
 
 The host gets a fresh Activepieces with the flows imported from `activepieces/flows/` (Decision log: Migrate). Before this part, the local Activepieces is stopped right after the ERPNext backup (the local ERPNext may keep running: without Activepieces it cannot reach Telegram), Caddy runs, and ERPNext is restored on the host with its scheduler paused and disabled. Nobody uses the host ERPNext desk before step 6: a new request would go to the restored local WA-1 URL. Commands run on the host in the repository checkout unless a step says WSL.
@@ -83,6 +93,8 @@ Checks on the host:
 | WA-1 | `deploy/activepieces/wa1-test.sh send <ADMIN_CHAT_ID>` | HTTP 200 and `{"ok":true,...}`; a press on the message shows up as a WA-2 run and gets `not_allowed` (the test request does not exist) |
 | WA-2 linking | send `/start test-token` to the bot | the `token_invalid` reply |
 | Refusals from outside | `curl -s -o /dev/null -w '%{http_code}\n' https://flows.<domain>/api/v1/webhooks/<WA1_FLOW_ID>/sync`, the same for `/api/v1/authentication/sign-up` | 404 for both |
+| HTTPS end to end | `curl -s -D - -o /dev/null https://erp.<domain>/login`, from WSL | `Strict-Transport-Security`, and `Secure` on every `Set-Cookie` |
+| Client address | log in at `https://erp.<domain>`, open `https://erp.<domain>/app/activity-log` and the newest entry of your login | its **IP Address** is your own public address, not a `172.x` one |
 | Whole path | submit a request as an employee in ERPNext, press Approve in Telegram as its approver | state Approved; the message loses its buttons |
 
 ## Tracker (ERPNext Projects)

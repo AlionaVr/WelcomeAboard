@@ -6,8 +6,9 @@ services:
   frontend:
     ports: !reset []
     environment:
-      # Caddy ends TLS: pass its X-Forwarded-Proto on, and take the client address from X-Forwarded-For
-      # only on Caddy's network (its other member, the Activepieces app, runs no flow code).
+      # The admin's Caddy ends TLS and ours passes its X-Forwarded-Proto on: keep it, and take the client
+      # address from X-Forwarded-For only on our Caddy's network (its other member, the Activepieces app,
+      # runs no flow code).
       TRUST_UPSTREAM_FORWARDED_PROTO: "on"
       UPSTREAM_REAL_IP_ADDRESS: ${PROXY_SUBNET:?run through deploy/dc.sh}
     networks:

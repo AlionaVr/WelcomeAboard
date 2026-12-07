@@ -56,9 +56,10 @@ ensure_network() {
   docker network inspect "$1" >/dev/null 2>&1 || docker network create "$1" >/dev/null
 }
 
-# IPv4 subnet of the proxy network, the only source the ERPNext frontend takes X-Forwarded-For from.
-proxy_subnet() {
-  docker network inspect "$PROXY_NETWORK" --format '{{range .IPAM.Config}}{{println .Subnet}}{{end}}' |
+# proxy_ipam Subnet|Gateway: the proxy network's IPv4 value. The ERPNext frontend takes X-Forwarded-For
+# only from the subnet; our Caddy only from the gateway, the source of every connection to its port.
+proxy_ipam() {
+  docker network inspect "$PROXY_NETWORK" --format "{{range .IPAM.Config}}{{println .$1}}{{end}}" |
     grep -m 1 -F .
 }
 
