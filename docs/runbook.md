@@ -1,6 +1,6 @@
 # Runbook
 
-How to run Welcome Aboard on one machine (WSL with Docker), check it and operate it. Until a host exists, this is the only environment (Decision log: Local). Of the host steps, only the proxy ("Host: proxy") and the Activepieces part of the move ("Host: Activepieces") are here; the ERPNext move and cron backups are not here yet.
+How to run Welcome Aboard on one machine (WSL with Docker), check it and operate it. Until a host exists, this is the only environment (Decision log: Local). The host has its own sections: the proxy ("Host: proxy"), then the move, ERPNext ("Host: ERPNext") before Activepieces ("Host: Activepieces"). Cron backups are not here yet.
 
 ## What runs
 
@@ -62,9 +62,58 @@ Two layers (PLAN 7.2 item 3). The server admin's Caddy holds 80/443 and the cert
 - **Client address.** Every connection through the published port arrives from the proxy network's gateway, so our Caddy takes `X-Forwarded-For` only from that address (`trusted_proxies`) and passes on the address the admin's Caddy saw. The client address travels in that header, so it does not matter that the rootless builtin port driver hides the TCP source: no slirp4netns drop-in is needed. Any process on the host can reach the port and name a client address: that is the host's own trust level.
 - **No loopback for the owner's user.** On this host it cannot connect to `127.0.0.1` (refused, likely a firewall rule; checked 2026-12-07), so host-side checks go through the public names: its connections to the host's public IP on 443 do go through.
 
+## Host: ERPNext
+
+The host's ERPNext is the local site restored from a backup, with the site's `encryption_key` (Decision log: Migrate), so the tracker, users and requests move as they are and the stored passwords still decrypt. Run 2026-12-07 as written here; source facts in PLAN Appendix A. Commands run on the host in the repository checkout unless a step says WSL. `S=erp.<domain>`, `B` the backup prefix.
+
+- **Scripts over SSH.** `deploy/dc.sh <stack> exec -T` reads stdin, so a script piped in with `ssh <host> 'bash -s' < script` stops at its first such line. Copy the script to the host and run it as a file with `< /dev/null`.
+- **Secrets on stdin.** A step that needs a password takes it from `.env` through `env_value` of `deploy/lib.sh` (sourced in the script) on stdin: bench falls back to stdin without a TTY, and bench.log records the full command line.
+- **Python on the site** outside bench runs from `sites/`: `deploy/dc.sh erpnext exec -T -w /home/frappe/frappe-bench/sites backend ../env/bin/python -c '…frappe.init(site=S, sites_path=".")…'`. From the bench folder Frappe's logger fails on `../logs`.
+
+1. **Backup (WSL).** The local scheduler paused first, so nothing changes after the backup:
+   - `deploy/dc.sh erpnext exec backend bench --site erp.localhost scheduler pause`;
+   - ``deploy/dc.sh erpnext exec -T backend bench --site erp.localhost mariadb -e 'select status, count(*) from `tabAccess Request Notification` group by status'`` shows no Queued or Sending row: a restored copy would send them again;
+   - `deploy/dc.sh erpnext exec backend bench --site erp.localhost backup --with-files`, then `deploy/dc.sh erpnext cp backend:/home/frappe/frappe-bench/sites/erp.localhost/private/backups/. ~/wa-backup`. The four files share a prefix such as `20261207_144825-erp_localhost`;
+   - `deploy/dc.sh activepieces --profile tunnel stop`: the local Activepieces stays off from now on (step 9 of "Host: Activepieces");
+   - `ssh <host> 'mkdir -p ~/wa-backup && chmod 700 ~/wa-backup'`, `scp -p ~/wa-backup/<B>-* <host>:wa-backup/`, `chmod 600` there, and the same `sha256sum` on both sides.
+2. **Image.** Its app commit is the backup's or newer, never older: a migrate with older app code deletes the DocTypes it cannot import (PLAN Appendix A), while a newer commit plus migrate is a normal upgrade. This host's rootless Docker has no buildx, so the release binary goes to `~/.docker/cli-plugins/docker-buildx` (mode 755) after its sha256 matched the release's `checksums.txt` (v0.39.1). Then `mkdir -p ~/wa-logs && nohup setsid deploy/erpnext/build-image.sh > ~/wa-logs/build-image.log 2>&1 < /dev/null &`, which survives the SSH session. The label `welcome-aboard.app.welcome_aboard` must name the commit built; this run used `main@8636dc0`, newer than the backup's 62b1816.
+3. **Stack, out of reach.** `deploy/dc.sh erpnext up -d`, then at once `deploy/dc.sh erpnext stop frontend`: `https://erp.<domain>` answers 502 until step 6 of "Host: Activepieces". Wait until `configurator` is `Exited (0)`. Any later `deploy/dc.sh erpnext up -d` starts the frontend again.
+4. **Site with the scheduler off.** `deploy/erpnext/create-site.sh` (1 min), then `scheduler disable` and `scheduler pause` (`deploy/dc.sh erpnext exec -T backend bench --site $S scheduler <command>`); `scheduler status` says `disabled`. Both before the restore: a restore keeps the target site's own scheduler state, and create-site.sh turns it on.
+5. **Backup into the backend.** Under rootless Docker the copy arrives unreadable for `frappe`, who is uid 1000 in group 0 (`frappe:frappe` is not a valid owner):
+   ```sh
+   deploy/dc.sh erpnext exec -T -u root backend rm -rf /tmp/wa-backup
+   deploy/dc.sh erpnext cp ~/wa-backup backend:/tmp/wa-backup
+   deploy/dc.sh erpnext exec -T -u root backend sh -c 'chown -R frappe:0 /tmp/wa-backup && chmod 700 /tmp/wa-backup'
+   ```
+6. **Key, then restore.** The key goes into `sites/$S/site_config.json` with a Python one-liner in `backend` that prints only its length; not `bench set-config`, which logs its arguments:
+   ```sh
+   deploy/dc.sh erpnext exec -T backend python3 -I -c 'import json, sys
+   src, dst = sys.argv[1], sys.argv[2]
+   key = json.load(open(src))["encryption_key"]
+   conf = json.load(open(dst)); conf["encryption_key"] = key
+   json.dump(conf, open(dst, "w"), indent=1, sort_keys=True)
+   print("encryption_key copied, length", len(key))' "/tmp/wa-backup/$B-site_config_backup.json" "sites/$S/site_config.json"
+   env_value DB_PASSWORD | deploy/dc.sh erpnext exec -T backend bench --site "$S" restore "/tmp/wa-backup/$B-database.sql.gz" \
+     --with-public-files "/tmp/wa-backup/$B-files.tar" --with-private-files "/tmp/wa-backup/$B-private-files.tar"
+   ```
+   12 s. The site_config keeps `pause_scheduler` and `host_name`, and `scheduler status` still says `disabled`.
+7. **Migrate and Administrator.**
+   - `bench --site $S migrate --skip-search-index` (4 s). The flag drops migrate's only job;
+   - `env_value ERPNEXT_ADMIN_PASSWORD | deploy/dc.sh erpnext exec -T backend bench --site "$S" set-admin-password`: the restore brought the backup's password;
+   - `bench --site $S destroy-all-sessions`: the backup's sessions are gone.
+8. **Checks.**
+   - `scheduler status`: `disabled`;
+   - `grep -E '"(host_name|pause_scheduler)"' sites/$S/site_config.json` in `backend`: `https://erp.<domain>` and `true`;
+   - `bench --site $S list-apps` in `queue-short`: frappe, erpnext, welcome_aboard;
+   - Website Settings `disable_signup` is `1`;
+   - no RQ job queued before and after the migrate.
+
+   Then "Host: Activepieces"; its step 8 turns the scheduler on.
+9. **Cleanup**, once the checks of "Host: Activepieces" pass: `deploy/dc.sh erpnext exec -T -u root backend rm -rf /tmp/wa-backup`, and `rm -rf ~/wa-backup` on the host. Keep `~/wa-backup` in WSL until the host's own scheduled backups exist (T08): it is the only off-host copy of the pre-move data.
+
 ## Host: Activepieces
 
-The host gets a fresh Activepieces with the flows imported from `activepieces/flows/` (Decision log: Migrate). Before this part, the local Activepieces is stopped right after the ERPNext backup (the local ERPNext may keep running: without Activepieces it cannot reach Telegram), Caddy runs, and ERPNext is restored on the host with its scheduler paused and disabled. Nobody uses the host ERPNext desk before step 6: a new request would go to the restored local WA-1 URL. Commands run on the host in the repository checkout unless a step says WSL.
+The host gets a fresh Activepieces with the flows imported from `activepieces/flows/` (Decision log: Migrate). Before this part, the local Activepieces is stopped right after the ERPNext backup (the local ERPNext may keep running: without Activepieces it cannot reach Telegram), Caddy runs, and ERPNext is restored on the host with its scheduler paused and disabled and its frontend stopped ("Host: ERPNext"). Nobody uses the host ERPNext desk before step 6: a new request would go to the restored local WA-1 URL. Commands run on the host in the repository checkout unless a step says WSL.
 
 Rollback until step 7: start the local Activepieces (and the local ERPNext if it is down), `deploy/dc.sh erpnext exec backend bench --site erp.localhost scheduler resume`, then run `set-telegram-webhook.sh` locally. Telegram keeps the presses made while the bot was offline and delivers them after the webhook is set (PLAN E10).
 
@@ -80,7 +129,7 @@ Rollback until step 7: start the local Activepieces (and the local ERPNext if it
    - from now on sign in at `https://flows.<domain>`.
 4. **Activepieces setup.** Steps 1, 3 and 4 of "Set up on a new instance" in [activepieces/README.md](../activepieces/README.md): the Telegram connection, the four variables with the values from the host's `.env`, then import of both flows, the connection picked again in every Telegram step, and **Publish**. Skip step 2: the restored ERPNext has the user and its key.
 5. **Flow ids and Caddy.** Put each flow's id into the host's `.env` as `WA1_FLOW_ID` and `TELEGRAM_WEBHOOK_FLOW_ID`. The id is the last part of the webhook URL in the flow's Catch Webhook step, and the part after `/flows/` in the editor's address. Then `deploy/dc.sh caddy up -d --force-recreate`, so Caddy lets WA-2's path through.
-6. **ERPNext.** Welcome Aboard Settings: **Outbound Webhook URL** `http://activepieces/api/v1/webhooks/<WA1_FLOW_ID>/sync`, **Shared Secret** the new `WA1_WEBHOOK_SECRET`, then Save (Ctrl+S). The restored values point at the local flow and the old secret.
+6. **ERPNext.** `deploy/dc.sh erpnext start frontend`, so `https://erp.<domain>` answers. Welcome Aboard Settings: **Outbound Webhook URL** `http://activepieces/api/v1/webhooks/<WA1_FLOW_ID>/sync`, **Shared Secret** the new `WA1_WEBHOOK_SECRET`, then Save (Ctrl+S). The restored values point at the local flow and the old secret.
 7. **Telegram webhook.** `deploy/activepieces/set-telegram-webhook.sh`. It checks that `https://flows.<domain>` reaches WA-2 through Caddy, then points the bot there.
 8. **Scheduler on.** `deploy/dc.sh erpnext exec backend bench --site erp.<domain> scheduler enable`, then the same with `scheduler resume`; `scheduler status` must say `enabled`. Do not skip it: new messages go out as one-off jobs that run with the scheduler paused, so the whole-path check passes anyway, and only retries, expiry and reminders stop.
 9. **Local Activepieces stays off.** It was stopped at the ERPNext backup. The local ERPNext keeps running for checks by script; its deliveries end as Failed with a bell notification. Never start the local Activepieces with this bot, and never run `set-telegram-webhook.sh` locally again: a bot has one webhook, and both sites number requests on from the same backup, so a press on a message the local stack sent could decide the host's request of the same name.
