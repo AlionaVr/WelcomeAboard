@@ -3,8 +3,8 @@
 #   deploy/activepieces/wa1-test.sh send <chat_id>               test request with Approve and Reject buttons
 #   deploy/activepieces/wa1-test.sh edit <chat_id> <message_id>  mark it decided and drop the buttons
 #   deploy/activepieces/wa1-test.sh checks <chat_id>             refusals: wrong secret, unknown op, Telegram error
-# Reads WA1_WEBHOOK_SECRET and WA1_FLOW_ID from .env. Calls Activepieces directly, never through the tunnel
-# or Caddy: locally on its 127.0.0.1 port, on the host on the app container's address.
+# Reads WA1_WEBHOOK_SECRET and WA1_FLOW_ID from .env. Runs curl inside the Activepieces app container, never
+# through the tunnel or Caddy (Caddy refuses WA-1): rootless Docker hides container addresses from the host.
 set -euo pipefail
 
 # shellcheck source=../lib.sh
@@ -13,28 +13,20 @@ require_env_file
 # Only the keys it needs, not exported: the Python and curl children never see the other secrets.
 secret=$(env_value WA1_WEBHOOK_SECRET)
 flow_id=$(env_value WA1_FLOW_ID)
-port=$(env_value ACTIVEPIECES_PORT)
 
 usage() { die "usage: deploy/activepieces/wa1-test.sh send <chat_id> | edit <chat_id> <message_id> | checks <chat_id>"; }
 
 [[ -n $secret && -n $flow_id ]] || die "set WA1_WEBHOOK_SECRET and WA1_FLOW_ID in $ENV_FILE"
-if [[ -n $PUBLIC_DOMAIN ]]; then
-  # The host publishes no Activepieces port and Caddy refuses WA-1; the host reaches container addresses.
-  app=$("$DEPLOY_DIR/dc.sh" activepieces ps -q app)
-  [[ -n $app ]] || die "the activepieces app container is not running"
-  addr=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' "$app" | awk '{print $1}')
-  base=http://$addr:80
-else
-  base=http://127.0.0.1:${port:-8080}
-fi
-url="$base/api/v1/webhooks/$flow_id/sync"
+# The app serves on port 80 inside its container (AP_PORT).
+url="http://127.0.0.1:80/api/v1/webhooks/$flow_id/sync"
 request=ACR-TEST-00001
 
 # wa1 SECRET OP CHAT_ID [MESSAGE_ID]: POST one WA-1 call and print the HTTP status and the body.
-# The secret goes through a curl config on a file descriptor, so it never shows in the process list.
+# URL, secret and body reach curl as a config on stdin, so the secret never shows in a process list.
 wa1() {
-  local body
-  body=$(OP=$2 CHAT_ID=$3 MESSAGE_ID=${4:-} REQUEST=$request python3 -I - <<'PY'
+  {
+    printf 'url = "%s"\nheader = "X-WA-Secret: %s"\n' "$url" "$1"
+    OP=$2 CHAT_ID=$3 MESSAGE_ID=${4:-} REQUEST=$request python3 -I - <<'PY'
 import json, os
 
 op, request = os.environ["OP"], os.environ["REQUEST"]
@@ -51,13 +43,14 @@ else:
         {"text": "✅ Approve", "callback_data": f"wa|{request}|1|A"},
         {"text": "❌ Reject", "callback_data": f"wa|{request}|1|R"},
     ]]}
-print(json.dumps({"op": op, "outbox": "TEST", "telegram": telegram,
-                  "request": {"name": request, "employee": "Test Employee",
-                              "services": ["Jira: Write"], "needed_by": "2026-12-10"}}))
+body = json.dumps({"op": op, "outbox": "TEST", "telegram": telegram,
+                   "request": {"name": request, "employee": "Test Employee",
+                               "services": ["Jira: Write"], "needed_by": "2026-12-10"}})
+# A quoted value in a curl config takes backslash escapes.
+print('data-binary = "' + body.replace("\\", "\\\\").replace('"', '\\"') + '"')
 PY
-  )
-  curl -sS --max-time 40 -w '\nHTTP %{http_code}\n' -H 'Content-Type: application/json' -d "$body" \
-    -K <(printf 'url = "%s"\nheader = "X-WA-Secret: %s"\n' "$url" "$1")
+  } | "$DEPLOY_DIR/dc.sh" activepieces exec -T app \
+    curl -sS --max-time 40 -w '\nHTTP %{http_code}\n' -H 'Content-Type: application/json' -K -
 }
 
 case ${1:-} in
