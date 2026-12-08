@@ -293,7 +293,7 @@ Standard **Workflow** "Access Request Approval" on Access Request, shipped as fi
 | Approved | 1 | Final | Nobody |
 | Rejected | 1 | Final | Nobody; the approver may add a reason (Q7) |
 | Expired | 1 | Not decided before `expires_at` | Nobody; owner can Resubmit while `needed_by` has not passed, otherwise Cancel and Amend with a new date |
-| Cancelled | 2 | Withdrawn by requester or admin | Nobody; can be amended |
+| Cancelled | 2 | Withdrawn by requester or admin | Nobody; the owner can Amend |
 
 | Transition | From → To | Allowed role | Condition / notes |
 |---|---|---|---|
@@ -305,7 +305,7 @@ Standard **Workflow** "Access Request Approval" on Access Request, shipped as fi
 | Resubmit | Expired → Pending Approval | Access Requester, Access Admin | Refused by `validate_transition` when `needed_by` has passed. `start_round`: approver resolved again, new round and `expires_at` (Q8b) |
 | Reassign (admin action, not a state change) | Pending Approval | Access Admin | `start_round` with the chosen approver. A pseudo-action in `process()`, triggered only by `approval.reassign.reassign` through a document flag, so a plain save of `approver` changes nothing (R1); the choices come from the server (`approver_choices`), so an Access Admin needs no read on User; Frappe's docstatus check refuses a cancelled request first (T25). Refused to the request's owner or beneficiary (2.6), for oneself as the new approver and past Needed By (like Resubmit); the chosen user is taken in its stored User spelling, and the choices leave out the asking admin (P5 review) |
 
-The Workflow lists the states in the order of the first table, because a plain submit lands in the first docstatus-1 state. Its "allow edit" role (who may save a document in that state) is Access Requester for Draft, Access Approver for Rejected (the reason) and Access Admin for the rest. Cancel and Resubmit have one transition row per role. Frappe still creates Workflow Action records per transition role, not per approver (T15, live); T24 checks whether that list shows other requests to an approver.
+The Workflow lists the states in the order of the first table, because a plain submit lands in the first docstatus-1 state. Its "allow edit" role is Access Requester for Draft, Access Approver for Rejected (the reason), Access Admin and Access Requester for Cancelled (two rows) and Access Admin for the rest. In v15 "allow edit" is read only by the desk: `workflow.js` `is_read_only` makes the form read-only for other roles, and `toolbar.js` then hides Save, Cancel and Amend; no Python reads it, so it grants no server right. Cancelled needs the Access Requester row, or the requester gets no Amend button (F-H1, host checks); the amend right itself stays the role permission (If Owner). Cancel and Resubmit have one transition row per role. Frappe still creates Workflow Action records per transition role, not per approver (T15, live); T24 checks whether that list shows other requests to an approver.
 
 ```mermaid
 stateDiagram-v2
@@ -727,8 +727,10 @@ Rotation after the review (T28, T33): reviewers get the Activepieces admin login
 
 ### 7.5 Backups and recovery
 
-- ERPNext: daily `docker compose exec backend bench --site all backup --with-files` from host cron, plus a manual one before risky migrations; keep 7 days; backup files are copied out of the sites volume.
-- Activepieces: nightly `pg_dump` from the Postgres container, keep 7 days. The dump holds the bot token in plain text (7.4), so it is kept like a secret: mode 600, never in git. Flows are also exported as JSON into `activepieces/flows/` in git at the end of each task.
+- ERPNext: nightly `bench --site all backup --with-files` from the owner's crontab (`deploy/backup.sh`, runbook "Host: backups"), plus a manual one before risky migrations; the set is written outside the sites volume and copied out.
+- Activepieces: nightly `pg_dump -Fc` from the Postgres container by the same script.
+- Rotation keeps the 7 newest complete sets of each app, counted rather than aged, so failed nights never push a good set out (T08). A set holds secrets (site config with `encryption_key`; the bot token in the dump): folders 700, files 600, under the home folder, which no web server serves.
+- The Activepieces dump holds the bot token in plain text (7.4). On 2026-12-08 a set was 1.2 MB for ERPNext and 274 MB for Activepieces (its database 744 MB a day after install). Flows are also exported as JSON into `activepieces/flows/` in git at the end of each task.
 - Move to the host (Decision log: Migrate): ERPNext from a local backup with the site's `encryption_key`; Activepieces fresh, with the flows imported from git.
 - Off-site copy and restore drill: **deferred** (Q10). Local backups protect against our own mistakes (a bad migration), not against losing the host.
 
@@ -795,7 +797,7 @@ Tracker conventions:
 - Plan changes: a comment on the affected task ("Plan change: … because …") and new tasks prefixed `Plan change:`. Edge-case tasks reference E-numbers from section 4.
 - Assignment: a work item is assigned (Assign To) to whoever works on it when it moves to Working; phases stay unassigned. ERPNext closes the assignment when the task is Completed.
 - A phase is Open until one of its tasks starts, Working while any of its tasks is not closed, and Completed when all are Completed or Cancelled.
-- Reviewers read the tasks in plan order through the saved report "Welcome Aboard tasks in plan order" (sorted by task ID).
+- Reviewers read the tasks in plan order through the saved report "Welcome Aboard tasks in plan order" (sorted by task name, that is creation order), linked from the README; a task added later (T39) comes last. A tree sort (`lft`) was dropped: in v15 a saved Report Builder report then shows "Not Saved" or loses the sort (`sort_selector.js` adds a `name` tie-breaker to every other field). Projects → Task opens each user's last view, not this report.
 - Comments and Notes are one or two short sentences in plain English for colleagues: what happened and why. Hashes, versions and internals stay in git and this plan.
 - Tasks done before the tracker exists (P0, P1) are backfilled with real dates when it is set up (T07).
 - The owner moved tasks by hand at first. Since 2026-12-06 each thread updates its own tasks with `tracker/update.sh`, which acts as the owner's user, so entries show the owner as author; each change is listed in the thread's report. After the move it reaches the host over REST with the owner's API key (Decision log: Tracker remote).
@@ -816,7 +818,7 @@ Tracker conventions:
 | T30 | Uptime monitoring | External checks for both URLs (7.6) | An alert arrives when a URL goes down | T06 | S |
 | T07 | Tracker setup | Project "Welcome Aboard" loaded from `docs/tasks.csv` (generated from this table) by a small idempotent script run with the bench's Python inside `backend` (`tracker/load.sh`; `bench execute` imports only installed apps): it creates the tasks with the ID in the subject, then sets parent tasks and Depends On by looking the IDs up. A one-pass Data Import cannot do this: Task names are generated and the links point at tasks that do not exist yet. P0–P1 backfilled | Reviewer account can read the project; every task has its parent and dependencies | T04 | S |
 | T39 | Tracker over REST | `tracker/load.sh` and `update.sh` reach the host ERPNext over its REST API as the owner (Java client, owner's API token) (Decision log: Tracker remote) | Load reruns with 0 changes on the host; an update shows the owner in history, comments and Assign To | T07 | M |
-| T08 | Local backups | Host cron: daily ERPNext backup and nightly Activepieces `pg_dump`, 7-day rotation (7.5) | Fresh files appear on schedule and old ones rotate | T04, T05 | S |
+| T08 | Local backups | Host cron: nightly ERPNext backup and Activepieces `pg_dump`, the 7 newest sets kept (7.5) | Fresh files appear on schedule and old ones rotate | T04, T05 | S |
 | **P2** | **Telegram transport** | | | | |
 | T09 | Activepieces flows v1 | WA-1 complete (send/edit, raw Telegram result, header auth); WA-2 skeleton (auth, router, `answerCallbackQuery`, `/start` and help branches); bot webhook set. Former T18 merged here | Appendix A items for Activepieces and Telegram confirmed or replaced (result in the Decision log); a test message with buttons is sent and a press reaches WA-2 | T05 | M |
 | **P3** | **ERPNext data model** (former spike T10 merged into T14 and T15: the real objects are built and checked directly) | | | | |
