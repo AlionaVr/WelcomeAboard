@@ -6,6 +6,8 @@ DEPLOY_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ENV_FILE=${WA_ENV_FILE:-$(dirname "$DEPLOY_DIR")/.env}
 # Docker network that links the stacks by name (erpnext <-> activepieces).
 SHARED_NETWORK=welcome-aboard
+# Fixed: on the host the WA Integration user's Restrict IP is its prefix (172.18.); another subnet refuses every press.
+SHARED_SUBNET=172.18.0.0/16
 # Host only: Caddy reaches the ERPNext frontend and the Activepieces app on this network.
 # A name of our own: a generic "proxy" network of another stack would bypass Caddy.
 PROXY_NETWORK=welcome-aboard-proxy
@@ -52,8 +54,10 @@ ensure_frappe_docker() {
     die "$FRAPPE_DOCKER_DIR is at $head, deploy/stack.env pins $FRAPPE_DOCKER_COMMIT"
 }
 
+# ensure_network NAME [CREATE_OPTION...]: create the network if missing; an existing one is left as is.
 ensure_network() {
-  docker network inspect "$1" >/dev/null 2>&1 || docker network create "$1" >/dev/null
+  docker network inspect "$1" >/dev/null 2>&1 || docker network create "${@:2}" "$1" >/dev/null ||
+    die "could not create network $1 ${*:2}"
 }
 
 # proxy_ipam Subnet|Gateway: the proxy network's IPv4 value. The ERPNext frontend takes X-Forwarded-For

@@ -46,7 +46,7 @@ case $stack in
 esac
 
 # Idempotent, and any subcommand (up, run, create) may need the networks.
-ensure_network "$SHARED_NETWORK"
+ensure_network "$SHARED_NETWORK" --subnet "$SHARED_SUBNET"
 if [[ -n $PUBLIC_DOMAIN ]]; then
   ensure_network "$PROXY_NETWORK"
   PROXY_SUBNET=$(proxy_ipam Subnet) || die "network $PROXY_NETWORK has no IPv4 subnet"
