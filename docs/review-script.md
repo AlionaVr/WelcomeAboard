@@ -72,7 +72,7 @@ Clicking a card opens its list with the card's filters: the request list, or for
 
 ## 8. Activepieces
 
-Log in and open the two flows:
+Log in with the read-only reviewer account. You land in its own empty project; open the flows' project from the README link. Edit buttons stay visible, but the server refuses every change. The two flows:
 
 - **WA-1** (ERPNext → Telegram) sends and edits messages and returns Telegram's answer to ERPNext.
 - **WA-2** (Telegram → ERPNext) receives button presses and `/start`, calls ERPNext and answers the press.

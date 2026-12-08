@@ -11,7 +11,7 @@ An access request filed in ERPNext is approved with one button in Telegram, and 
 | What | Link | Login |
 |---|---|---|
 | ERPNext (requests, dashboard, tracker) | https://erp.vinahrad.space | `manager-a`, `employee-a` (set A) or `manager-b`, `employee-b` (set B) |
-| Activepieces (flows and run history) | https://flows.vinahrad.space | admin login |
+| Activepieces (flows and run history) | https://flows.vinahrad.space, flows in [the Welcome Aboard project](https://flows.vinahrad.space/projects/s95l9t56d04uhb2GQihMP/automations) | `activepieces-reviewer@welcome-aboard.example` (read only) |
 | Telegram bot | https://t.me/welcome_aboardbot | your own Telegram account |
 | Tracker | https://erp.vinahrad.space/app/task/view/report/Welcome%20Aboard%20tasks%20in%20plan%20order | `manager-a` (read only) |
 

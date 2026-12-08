@@ -72,6 +72,17 @@ Steps 1 and 2 have Add Error Handler on, so a failed answer or alert still reach
 
 Import tested on the local instance (2026-12-06): copies of both files came out as valid drafts equal to the exports, found all four variables and ran through `/draft/sync` (WA-1 reached Telegram, WA-2 got ERPNext's answer). The old connection exists locally, so the "Connection not found" re-pick comes from the 0.94 UI source and is first done on the host.
 
+## Reviewer account (read only)
+
+Reviewers get `activepieces-reviewer@welcome-aboard.example`, a Member with the Viewer role on the flows' project (PLAN AP4). The Community Edition has no UI for project roles, but it enforces them.
+
+1. As the admin: Platform Admin → Users → Invite, the reviewer e-mail, Platform Role Member. Without SMTP the dialog shows the invitation link; it works for 7 days, so keep it out of chats.
+2. On the host `deploy/activepieces/signup-tunnel.sh up`, then the SSH command it prints, in WSL.
+3. In a new private window (a saved admin session for `http://localhost:8081` skips the form): the invitation link with `https://flows.<domain>` replaced by `http://localhost:8081` → **Accept invitation**, then `http://localhost:8081/sign-in?email=<reviewer e-mail, URL-encoded>` → "Create your account": First name, Last name, a password of 8–64 characters with a lowercase and an uppercase letter, a digit and a special character → **Sign up**.
+4. On the host `deploy/activepieces/signup-tunnel.sh down`, then from `~/WelcomeAboard`: `deploy/dc.sh activepieces exec -T postgres sh -c 'psql -X -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < deploy/activepieces/reviewer-viewer.sql` → `INSERT 0 1`.
+
+The reviewer lands in their own empty project; the README links the flows' project. Checked on the host (2026-12-08) over the API as the reviewer: flows and runs 200, a variable reveal 403, creating a flow 403. A Viewer still reads run data and flow definitions, so the secret rotation after the review stays (PLAN 7.4). Undo: Platform Admin → Users → the reviewer → Delete User.
+
 ## Export after a change
 
 Flow menu ⋯ → Export, then:
