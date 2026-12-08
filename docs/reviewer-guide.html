@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Welcome Aboard reviewer guide</title>
+<!-- The password cells hold placeholders here; only the copy attached to the submission message has the passwords. -->
+<style>
+:root {
+  --bg: #f6f6f3;
+  --surface: #ffffff;
+  --text: #1d2125;
+  --muted: #5a636c;
+  --border: #dfe2e5;
+  --accent: #1d6a85;
+  --accent-soft: #e4f0f4;
+  --code-bg: #eef0f2;
+  --live: #1b6e40;
+  --live-bg: #e2f3e8;
+  --local: #2a5b97;
+  --local-bg: #e5edf8;
+  --tests: #7d5300;
+  --tests-bg: #f9eed6;
+  --design: #535b63;
+  --design-bg: #eaecee;
+  --nd: #9a3434;
+  --nd-bg: #f7e3e3;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #14171a;
+    --surface: #1c2024;
+    --text: #e4e7ea;
+    --muted: #a0a9b2;
+    --border: #2f363d;
+    --accent: #6fb9d3;
+    --accent-soft: #1b323c;
+    --code-bg: #262b31;
+    --live: #86d3a3;
+    --live-bg: #17362a;
+    --local: #95b9ea;
+    --local-bg: #1a2b44;
+    --tests: #e6c275;
+    --tests-bg: #382c13;
+    --design: #b7bec5;
+    --design-bg: #2a3036;
+    --nd: #eea3a3;
+    --nd-bg: #432323;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #14171a;
+  --surface: #1c2024;
+  --text: #e4e7ea;
+  --muted: #a0a9b2;
+  --border: #2f363d;
+  --accent: #6fb9d3;
+  --accent-soft: #1b323c;
+  --code-bg: #262b31;
+  --live: #86d3a3;
+  --live-bg: #17362a;
+  --local: #95b9ea;
+  --local-bg: #1a2b44;
+  --tests: #e6c275;
+  --tests-bg: #382c13;
+  --design: #b7bec5;
+  --design-bg: #2a3036;
+  --nd: #eea3a3;
+  --nd-bg: #432323;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+.page { max-width: 900px; margin: 0 auto; padding: 32px 16px 48px; }
+a { color: var(--accent); text-underline-offset: 2px; }
+a:hover { text-decoration-thickness: 2px; }
+code {
+  font: 0.88em/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  background: var(--code-bg);
+  padding: 1px 5px;
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+}
+h1 { font-size: 1.75rem; line-height: 1.25; margin: 0 0 6px; letter-spacing: -0.01em; }
+h2 { font-size: 1.3rem; margin: 0 0 12px; }
+h3 { font-size: 1.02rem; margin: 0 0 4px; }
+p { margin: 0 0 12px; }
+.lead { color: var(--muted); font-size: 1.05rem; margin: 0 0 18px; }
+.muted { color: var(--muted); }
+small, .small { font-size: 0.88rem; }
+
+nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 28px; }
+nav a {
+  text-decoration: none;
+  font-size: 0.9rem;
+  padding: 4px 11px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+}
+nav a:hover { border-color: var(--accent); color: var(--accent); }
+
+section {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 22px 22px 14px;
+  margin-bottom: 20px;
+  scroll-margin-top: 12px;
+}
+.what { display: grid; grid-template-columns: 1fr 320px; gap: 24px; align-items: start; }
+.what svg { width: 100%; max-width: 320px; height: auto; display: block; margin: 0 auto 10px; }
+.what ul { margin: 0 0 12px; padding-left: 20px; }
+
+svg .box { fill: var(--bg); stroke: var(--border); stroke-width: 1.5; }
+svg .box-main { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; }
+svg .t { fill: var(--text); font: 600 16px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; text-anchor: middle; }
+svg .s { fill: var(--muted); font: 13px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; text-anchor: middle; }
+svg .flow { fill: var(--accent); font: 600 13px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; text-anchor: middle; }
+svg .l { fill: var(--muted); font: 13px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+svg .arrow { stroke: var(--accent); stroke-width: 2; fill: none; }
+svg .head { fill: var(--accent); }
+
+table { width: 100%; border-collapse: collapse; font-size: 0.94rem; margin-bottom: 12px; }
+th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+th { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 600; }
+tr:last-child td { border-bottom: none; }
+td.num { white-space: nowrap; font-weight: 600; color: var(--muted); }
+.logins td:first-child { font-weight: 600; white-space: nowrap; }
+.pw code { user-select: all; white-space: nowrap; overflow-wrap: normal; }
+
+.notes { margin: 4px 0 12px; padding-left: 20px; }
+.notes li { margin-bottom: 6px; }
+
+ol.steps { list-style: none; counter-reset: step -1; padding: 0; margin: 0 0 8px; }
+ol.steps > li {
+  counter-increment: step;
+  position: relative;
+  padding: 0 0 16px 44px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+ol.steps > li:last-child { border-bottom: none; margin-bottom: 0; }
+ol.steps > li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.see {
+  background: var(--bg);
+  border-left: 3px solid var(--live);
+  border-radius: 0 8px 8px 0;
+  padding: 8px 12px;
+  margin-top: 8px;
+  font-size: 0.95rem;
+}
+.see strong { color: var(--live); }
+.see ul { margin: 4px 0 0; padding-left: 18px; }
+
+.badge {
+  display: inline-block;
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 1px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  margin-right: 4px;
+}
+.b-live { color: var(--live); background: var(--live-bg); }
+.b-local { color: var(--local); background: var(--local-bg); }
+.b-tests { color: var(--tests); background: var(--tests-bg); }
+.b-design { color: var(--design); background: var(--design-bg); }
+.b-nd { color: var(--nd); background: var(--nd-bg); }
+.legend { list-style: none; padding: 0; margin: 0 0 12px; font-size: 0.93rem; }
+.legend li { margin-bottom: 4px; }
+.counts {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  margin: 0 0 16px;
+}
+.counts div { background: var(--bg); border-radius: 8px; padding: 8px 10px; }
+.counts b { display: block; font-size: 1.35rem; line-height: 1.2; }
+.counts span { font-size: 0.82rem; color: var(--muted); }
+.edge td:nth-child(4) { min-width: 210px; }
+.edge a { white-space: nowrap; }
+
+footer { color: var(--muted); font-size: 0.9rem; padding: 4px 4px 0; }
+footer a { color: var(--muted); }
+
+@media (max-width: 720px) {
+  .page { padding-top: 20px; }
+  h1 { font-size: 1.45rem; }
+  section { padding: 16px 14px 8px; border-radius: 10px; }
+  .what { grid-template-columns: 1fr; gap: 8px; }
+  .counts { grid-template-columns: repeat(3, 1fr); }
+  table.stack thead { display: none; }
+  table.stack, table.stack tbody, table.stack tr, table.stack td { display: block; width: 100%; }
+  table.stack tr { border-bottom: 1px solid var(--border); padding: 8px 0; }
+  table.stack tr:last-child { border-bottom: none; }
+  table.stack td { border: none; padding: 2px 0; }
+  table.stack td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.74rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+  .edge td:nth-child(4) { min-width: 0; }
+  table.edge.stack td[data-label]::before { content: none; }
+  .edge td.num, .edge td:nth-child(2) { display: inline; }
+  .edge td:nth-child(2) { font-weight: 600; padding-left: 6px; }
+  .edge td:nth-child(3) { margin-top: 2px; }
+  .logins td:first-child { white-space: normal; }
+  ol.steps > li { padding-left: 40px; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+<header>
+  <h1>Welcome Aboard: reviewer guide</h1>
+  <p class="lead">Access requests in ERPNext, approved with one button in Telegram. Everything you need for the review is on this page.</p>
+</header>
+
+<nav aria-label="Sections">
+  <a href="#what">What it is</a>
+  <a href="#logins">Links and logins</a>
+  <a href="#start">Start here</a>
+  <a href="#edge">Edge cases</a>
+  <a href="#tracker">The tracker</a>
+  <a href="#limits">Known limits</a>
+</nav>
+
+<section id="what">
+  <h2>What it is</h2>
+  <div class="what">
+    <div>
+      <p>An employee files an access request in ERPNext. The approver gets it in Telegram and presses Approve or Reject. The decision comes back to ERPNext on its own: status, who decided, and the history.</p>
+      <ul>
+        <li><b>ERPNext is the source of truth.</b> The request, its status, permissions and history live there, and every press is checked there against current data.</li>
+        <li><b>Activepieces only carries messages:</b> flow WA-1 out to Telegram, flow WA-2 back in. It keeps no state.</li>
+        <li><b>Telegram</b> is where the approver decides.</li>
+      </ul>
+    </div>
+    <svg viewBox="0 0 360 390" role="img" aria-labelledby="dia-title">
+      <title id="dia-title">ERPNext sends the message through Activepieces flow WA-1 to Telegram; a press goes back through flow WA-2 to ERPNext, which checks and decides.</title>
+      <defs>
+        <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path class="head" d="M0,0 L10,5 L0,10 z"/>
+        </marker>
+      </defs>
+      <rect class="box-main" x="100" y="6" width="160" height="64" rx="10"/>
+      <text class="t" x="180" y="34">ERPNext</text>
+      <text class="s" x="180" y="55">source of truth</text>
+
+      <rect class="box" x="100" y="160" width="160" height="72" rx="10"/>
+      <text class="t" x="180" y="184">Activepieces</text>
+      <text class="flow" x="140" y="205">WA-1</text>
+      <text class="flow" x="220" y="205">WA-2</text>
+      <text class="s" x="180" y="224">carries messages only</text>
+
+      <rect class="box" x="100" y="320" width="160" height="64" rx="10"/>
+      <text class="t" x="180" y="347">Telegram</text>
+      <text class="s" x="180" y="368">Approve · Reject</text>
+
+      <line class="arrow" x1="140" y1="72" x2="140" y2="157" marker-end="url(#ah)"/>
+      <line class="arrow" x1="140" y1="234" x2="140" y2="317" marker-end="url(#ah)"/>
+      <line class="arrow" x1="220" y1="318" x2="220" y2="236" marker-end="url(#ah)"/>
+      <line class="arrow" x1="220" y1="158" x2="220" y2="74" marker-end="url(#ah)"/>
+
+      <text class="l" x="130" y="110" text-anchor="end">send or edit</text>
+      <text class="l" x="130" y="126" text-anchor="end">the message</text>
+      <text class="l" x="130" y="272" text-anchor="end">message with</text>
+      <text class="l" x="130" y="288" text-anchor="end">the buttons</text>
+      <text class="l" x="230" y="272">press, /start</text>
+      <text class="l" x="230" y="288">or a reply</text>
+      <text class="l" x="230" y="110">ERPNext checks</text>
+      <text class="l" x="230" y="126">and decides</text>
+    </svg>
+  </div>
+</section>
+
+<section id="logins">
+  <h2>Links and logins</h2>
+  <table class="logins stack">
+    <thead><tr><th>Where</th><th>Login</th><th>Password</th><th>Use it for</th></tr></thead>
+    <tbody>
+      <tr>
+        <td data-label="Where"><a href="https://erp.vinahrad.space">ERPNext</a></td>
+        <td data-label="Login"><code>manager-a</code></td>
+        <td data-label="Password" class="pw"><code>{{PW_MANAGER_A}}</code></td>
+        <td data-label="Use it for">The approver: sees every request, the dashboard and the tracker. Your Telegram plays this user.</td>
+      </tr>
+      <tr>
+        <td data-label="Where"><a href="https://erp.vinahrad.space">ERPNext</a></td>
+        <td data-label="Login"><code>employee-a</code></td>
+        <td data-label="Password" class="pw"><code>{{PW_EMPLOYEE_A}}</code></td>
+        <td data-label="Use it for">The employee: files requests, sees only their own.</td>
+      </tr>
+      <tr>
+        <td data-label="Where"><a href="https://erp.vinahrad.space">ERPNext</a>, set B</td>
+        <td data-label="Login"><code>manager-b</code></td>
+        <td data-label="Password" class="pw"><code>{{PW_MANAGER_B}}</code></td>
+        <td data-label="Use it for" rowspan="2">Only if a second person reviews at the same time. Needs a second Telegram account.</td>
+      </tr>
+      <tr>
+        <td data-label="Where"><a href="https://erp.vinahrad.space">ERPNext</a>, set B</td>
+        <td data-label="Login"><code>employee-b</code></td>
+        <td data-label="Password" class="pw"><code>{{PW_EMPLOYEE_B}}</code></td>
+      </tr>
+      <tr>
+        <td data-label="Where"><a href="https://flows.vinahrad.space">Activepieces</a></td>
+        <td data-label="Login"><code>activepieces-reviewer@welcome-aboard.example</code></td>
+        <td data-label="Password" class="pw"><code>{{PW_AP_REVIEWER}}</code></td>
+        <td data-label="Use it for">Read only. After login you land in an empty project of your own: open <a href="https://flows.vinahrad.space/projects/s95l9t56d04uhb2GQihMP/automations">the flows' project</a>.</td>
+      </tr>
+      <tr>
+        <td data-label="Where"><a href="https://t.me/welcome_aboardbot">Telegram bot</a></td>
+        <td data-label="Login">your own Telegram account</td>
+        <td data-label="Password" class="pw">none</td>
+        <td data-label="Use it for">Approve and Reject. Connect it first (step 0).</td>
+      </tr>
+      <tr>
+        <td data-label="Where"><a href="https://erp.vinahrad.space/app/task/view/report/Welcome%20Aboard%20tasks%20in%20plan%20order">Tracker</a></td>
+        <td data-label="Login"><code>manager-a</code></td>
+        <td data-label="Password" class="pw">as above</td>
+        <td data-label="Use it for">The saved report <i>Welcome Aboard tasks in plan order</i>, read only.</td>
+      </tr>
+    </tbody>
+  </table>
+  <ul class="notes">
+    <li><b>ERPNext login:</b> type the login, such as <code>manager-a</code>, into the first field of the login page (it shows <code>jane@example.com</code>).</li>
+    <li><b>Who is who:</b> in ERPNext you file requests as <code>employee-a</code>, and in Telegram you decide as <code>manager-a</code>. So pressing Approve is the manager deciding on the employee's request, not you approving your own.</li>
+    <li><b>One Telegram account connects to one user.</b> That is why set B needs a second Telegram account.</li>
+  </ul>
+</section>
+
+<section id="start">
+  <h2>Start here</h2>
+  <p>About 15 minutes. Use two browser windows: a normal one for <code>manager-a</code> and a private one for <code>employee-a</code>. Before each step check the initials on the avatar, top right (MA or EA): a request filed from the wrong window goes to another approver.</p>
+  <ol class="steps">
+    <li>
+      <h3>Connect Telegram (once)</h3>
+      <p>Log in to ERPNext as <code>manager-a</code> and open <a href="https://erp.vinahrad.space/app/connect-telegram">Connect Telegram</a> (also a shortcut on the Welcome Aboard workspace). Press the button: the bot opens in Telegram. Press <b>Start</b>.</p>
+      <div class="see"><strong>You should see</strong> the bot reply that your Telegram is now linked to Manager A. If you file a request before this step, nothing is lost: it shows "Waiting: the approver has not connected Telegram", and the message arrives as soon as you connect.</div>
+    </li>
+    <li>
+      <h3>Open everything</h3>
+      <p>Open ERPNext, Activepieces, the bot and the tracker from the table above.</p>
+      <div class="see"><strong>You should see</strong> all four open over HTTPS without browser warnings. ERPNext and the tracker ask you to log in first.</div>
+    </li>
+    <li>
+      <h3>Approve from Telegram</h3>
+      <p>As <code>employee-a</code> you land on <b>My Access Requests</b>. Press <b>New Access Request</b>: the employee is already filled in. Pick a request type, one or more services with an access level, a "Needed by" date and a reason. Save, then <b>Submit</b>. Then press <b>Approve</b> in Telegram.</p>
+      <div class="see"><strong>You should see</strong>
+        <ul>
+          <li>in ERPNext: <b>Pending Approval</b>, approver Manager A, and the Telegram status says the message was sent;</li>
+          <li>in Telegram, within a few seconds: the request with <b>Approve</b>, <b>Reject</b> and <b>Open in ERPNext</b>;</li>
+          <li>after Approve: a toast "Approved ✅", the message ends with "✅ Approved by you · &lt;time&gt;", the decision buttons are gone;</li>
+          <li>in ERPNext after a reload: <b>Approved</b>, Decided by Manager A, channel Telegram; the history at the bottom of the form shows the change made by Manager A, not by a system user.</li>
+        </ul>
+      </div>
+    </li>
+    <li>
+      <h3>Reject, with a reason</h3>
+      <p>File another request and press <b>Reject</b>. Then reply to that message with a short reason (swipe the message, or right-click → Reply).</p>
+      <div class="see"><strong>You should see</strong> a toast "Rejected ❌", the message ending with "❌ Rejected by you · &lt;time&gt;. Reply to this message to add a reason (optional).", and <b>Rejected</b> in ERPNext. After your reply the bot answers "Reason saved for ACR-…", and the request shows it in <b>Decision Comment</b>.</div>
+    </li>
+    <li>
+      <h3>Permissions, as <code>employee-a</code></h3>
+      <p>Look at the request list and any request. Then copy the address of another employee's request from the <code>manager-a</code> window and open it in the <code>employee-a</code> window.</p>
+      <div class="see"><strong>You should see</strong> only the requests <code>employee-a</code> filed, no Approve or Reject on any of them (own included), and "Not permitted … Insufficient Permission for Access Request ACR-…" for the other employee's request.</div>
+    </li>
+    <li>
+      <h3>Press the button twice</h3>
+      <p>File a new request, then tap <b>Approve</b> twice quickly.</p>
+      <div class="see"><strong>You should see</strong> one decision only. The second tap answers with the current status, such as "✅ Approved by you · &lt;time&gt;", and changes nothing. The history has one approval.</div>
+    </li>
+    <li>
+      <h3>Open an old message</h3>
+      <p>Scroll up to the message from step 2 or 3. Optionally make a message old in two more ways: as <code>employee-a</code>, <b>Cancel</b> a pending request; as <code>manager-a</code>, approve a pending request in ERPNext instead of Telegram.</p>
+      <div class="see"><strong>You should see</strong> the final status and no decision buttons; "Open in ERPNext" still opens the request. A cancelled request's message shows "🚫 Cancelled by the requester"; one decided in ERPNext shows "✅ Approved in ERPNext by …".</div>
+    </li>
+    <li>
+      <h3>The manager's view</h3>
+      <p>As <code>manager-a</code>, open the <b>Welcome Aboard</b> workspace from the sidebar. Six weeks of demo history, filed by <code>history-employee</code> users, fill the charts.</p>
+      <div class="see"><strong>You should see</strong> number cards for pending, overdue, approved, rejected and expired requests and the average hours to a decision; charts per week and a status split; and under <b>Telegram delivery</b>, cards for messages waiting for a Telegram link, failed and stuck. A click on a card opens its list. As <code>employee-a</code> the workspace is not in the sidebar.</div>
+    </li>
+    <li>
+      <h3>Activepieces</h3>
+      <p>Log in with the read-only account and open the flows' project from the table above.</p>
+      <div class="see"><strong>You should see</strong> two flows: <b>WA-1</b> (ERPNext → Telegram) sends and edits messages; <b>WA-2</b> (Telegram → ERPNext) takes presses, <code>/start</code> and replies, calls ERPNext and answers. Under <b>Runs</b> each of your presses is one WA-2 run. "Already decided" and other refusals end green: they are answers, not failures.</div>
+    </li>
+    <li>
+      <h3>The tracker</h3>
+      <p>Open the tracker as <code>manager-a</code> and read it top to bottom; <a href="#tracker">how to read it</a> is below.</p>
+    </li>
+  </ol>
+  <p class="small muted">The full script with every detail: <a href="https://github.com/AlionaVr/WelcomeAboard/blob/main/docs/review-script.md">docs/review-script.md</a>.</p>
+</section>
+
+<section id="edge">
+  <h2>Edge cases</h2>
+  <p>The plan lists 37 cases, E1 to E37 (<a href="https://github.com/AlionaVr/WelcomeAboard/blob/main/docs/PLAN.md#4-edge-cases">PLAN section 4</a>). Most are closed by a few rules built once: every press is checked again in ERPNext against the current data, under a lock; each Telegram message is redrawn from the request's current state; every send is retried until it is sent or marked failed, and failures are visible.</p>
+  <div class="counts" role="list">
+    <div role="listitem"><b>21</b><span>shown live on this server</span></div>
+    <div role="listitem"><b>3</b><span>shown on the local stack with the real bot</span></div>
+    <div role="listitem"><b>9</b><span>shown by scripts on the local site</span></div>
+    <div role="listitem"><b>1</b><span>by design (E8)</span></div>
+    <div role="listitem"><b>3</b><span>not done (E33–E35)</span></div>
+  </div>
+  <ul class="legend">
+    <li><span class="badge b-live">Live</span> shown on this server. Open the request as <code>manager-a</code>: the history at the bottom of the form shows each step.</li>
+    <li><span class="badge b-local">Local stack</span> shown before the move to this server, on the local copy with the real bot and Activepieces.</li>
+    <li><span class="badge b-tests">Scripts</span> check scripts on the local site and unit tests, not clicked end to end.</li>
+    <li><span class="badge b-design">Design</span> handled by design, no separate demo. <span class="badge b-nd">Not done</span> in the backlog.</li>
+  </ul>
+  <p class="small muted">The task links (T22 and so on) open the tracker task that holds the evidence.</p>
+  <table class="edge stack">
+    <thead><tr><th>#</th><th>Case</th><th>What the system does</th><th>Where it is shown</th></tr></thead>
+    <tbody>
+      <tr><td class="num">E1</td><td data-label="Case">Button pressed twice</td><td data-label="What the system does">One decision. The second press gets the current status and adds nothing to the history.</td><td data-label="Where it is shown"><span class="badge b-live">Live</span> <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00045">ACR-2026-00045</a> · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00029">T22</a></td></tr>
+      <tr><td class="num">E2</td><td data-label="Case">Approve and Reject almost at once</td><td data-label="What the system does">The first one wins; the other gets the current status.</td><td data-label="Where it is shown"><span class="badge b-live">Live</span> <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00046">ACR-2026-00046</a> (quick taps); truly parallel calls by script · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00029">T22</a></td></tr>
+      <tr><td class="num">E3</td><td data-label="Case">Old message, request already final</td><td data-label="What the system does">A toast with the real status; the message is redrawn to the final text, which also repairs an edit that failed earlier.</td><td data-label="Where it is shown"><span class="badge b-live">Live</span> <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00056">ACR-2026-00056</a> · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00030">T23</a></td></tr>
+      <tr><td class="num">E4</td><td data-label="Case">Old message from an earlier round (reassigned or resubmitted)</td><td data-label="What the system does">Refused; the old message shows "Reassigned to …" or keeps "Expired".</td><td data-label="Where it is shown"><span class="badge b-live">Live</span> <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00049">ACR-2026-00049</a>, <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00031">ACR-2026-00031</a>, <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00052">ACR-2026-00052</a> · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00032">T25</a>, <a href="https://erp.vinahrad.space/app/task/TASK-2026-00036">T35</a></td></tr>
+      <tr><td class="num">E5</td><td data-label="Case">Wrong person presses</td><td data-label="What the system does">Refused before anything about the request is read; nothing changes; the attempt is logged.</td><td data-label="Where it is shown"><span class="badge b-tests">Scripts</span> and a simulated press from an unlinked account; no second real Telegram account · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00031">T24</a></td></tr>
+      <tr><td class="num">E6</td><td data-label="Case">Self-approval (desk, API, Telegram)</td><td data-label="What the system does">A request is never routed to its requester; every path refuses and logs the attempt.</td><td data-label="Where it is shown"><span class="badge b-tests">Scripts</span> on the local site; on this server only the related Reassign refusal, <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00050">ACR-2026-00050</a> · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00019">T15</a>, <a href="https://erp.vinahrad.space/app/task/TASK-2026-00031">T24</a></td></tr>
+      <tr><td class="num">E7</td><td data-label="Case">ERPNext down when a button is pressed</td><td data-label="What the system does">A pop-up says the choice may not be saved and to check the message in a minute; the buttons stay; the admin chat gets an alert; the run is marked failed.</td><td data-label="Where it is shown"><span class="badge b-live">Live</span> <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00058">ACR-2026-00058</a> · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00034">T27</a></td></tr>
+      <tr><td class="num">E8</td><td data-label="Case">ERPNext down or workers stopped on submit</td><td data-label="What the system does">Sends are retried; the "Delivery Stuck" card counts late ones. A stopped scheduler is not noticed inside ERPNext, so the runbook checks it.</td><td data-label="Where it is shown"><span class="badge b-design">Design</span> recovery is the E9 retry path · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00023">T17</a></td></tr>
+      <tr><td class="num">E9</td><td data-label="Case">Activepieces down on submit</td><td data-label="What the system does">ERPNext retries with growing pauses; the message arrives once. After too many failures the admin is notified.</td><td data-label="Where it is shown"><span class="badge b-live">Live</span> <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00061">ACR-2026-00061</a> · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00034">T27</a></td></tr>
+      <tr><td class="num">E10</td><td data-label="Case">Activepieces down when a button is pressed</td><td data-label="What the system does">Telegram keeps the press and delivers it again; it is checked against the current state.</td><td data-label="Where it is shown"><span class="badge b-live">Live</span> <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00057">ACR-2026-00057</a> (delivered 28 s after the restart) · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00034">T27</a></td></tr>
+      <tr><td class="num">E11</td><td data-label="Case">Telegram errors or rate limit</td><td data-label="What the system does">Retries, waiting as long as Telegram asks; decisions in ERPNext never wait for Telegram.</td><td data-label="Where it is shown"><span class="badge b-tests">Scripts</span> with a stub in place of Telegram · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00034">T27</a></td></tr>
+      <tr><td class="num">E12</td><td data-label="Case">Approver blocked the bot</td><td data-label="What the system does">The send is marked failed and bell notifications go out; connecting Telegram again resends the message.</td><td data-label="Where it is shown"><span class="badge b-live">Live</span> <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00060">ACR-2026-00060</a> · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00034">T27</a></td></tr>
+      <tr><td class="num">E13</td><td data-label="Case">Approver has not connected Telegram</td><td data-label="What the system does">Submit works; the request shows "Waiting…"; the message goes out right after the approver connects.</td><td data-label="Where it is shown"><span class="badge b-live">Live</span> <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00031">ACR-2026-00031</a> · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00021">T16</a>, <a href="https://erp.vinahrad.space/app/task/TASK-2026-00034">T27</a></td></tr>
+      <tr><td class="num">E14</td><td data-label="Case">Nobody decides</td><td data-label="What the system does">One reminder as a reply to the message; at the deadline the request expires and the message shows "Expired".</td><td data-label="Where it is shown"><span class="badge b-live">Live</span> with a short timeout: <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00051">ACR-2026-00051</a> (reminder), <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00052">ACR-2026-00052</a> (expired) · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00033">T26</a></td></tr>
+      <tr><td class="num">E15</td><td data-label="Case">Duplicate Telegram message</td><td data-label="What the system does">The extra message is taken over on its first press and kept up to date from then on.</td><td data-label="Where it is shown"><span class="badge b-tests">Scripts</span> · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00030">T23</a></td></tr>
+      <tr><td class="num">E16</td><td data-label="Case">Request cancelled after sending</td><td data-label="What the system does">The message shows "🚫 Cancelled by the requester" without buttons.</td><td data-label="Where it is shown"><span class="badge b-live">Live</span> <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00048">ACR-2026-00048</a>, <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00062">ACR-2026-00062</a> (cancelled from Expired) · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00032">T25</a>, <a href="https://erp.vinahrad.space/app/task/TASK-2026-00036">T35</a></td></tr>
+      <tr><td class="num">E17</td><td data-label="Case">Request changed after sending</td><td data-label="What the system does">A submitted request is locked. Cancel and Amend make a new request and message; the old message shows "Cancelled, replaced by …".</td><td data-label="Where it is shown"><span class="badge b-live">Live</span> <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00048-1">ACR-2026-00048-1</a> · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00032">T25</a></td></tr>
+      <tr><td class="num">E18</td><td data-label="Case">Decided in the ERPNext desk</td><td data-label="What the system does">The message shows "Approved in ERPNext by …".</td><td data-label="Where it is shown"><span class="badge b-live">Live</span> <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00047">ACR-2026-00047</a> · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00032">T25</a></td></tr>
+      <tr><td class="num">E19</td><td data-label="Case">Approver changes (Reassign)</td><td data-label="What the system does">A new round and message for the new approver; the old message shows "Reassigned to …".</td><td data-label="Where it is shown"><span class="badge b-live">Live</span> <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00031">ACR-2026-00031</a> · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00032">T25</a></td></tr>
+      <tr><td class="num">E20</td><td data-label="Case">Forged calls to the Activepieces webhooks</td><td data-label="What the system does">Without the right secret WA-1 fails the run and WA-2 starts none; nothing changes.</td><td data-label="Where it is shown"><span class="badge b-live">Live</span> on this server · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00035">T28</a></td></tr>
+      <tr><td class="num">E21</td><td data-label="Case">Forged button data</td><td data-label="What the system does">Button data carries no authority: ERPNext takes the request from the pressed message.</td><td data-label="Where it is shown"><span class="badge b-tests">Scripts</span> · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00031">T24</a></td></tr>
+      <tr><td class="num">E22</td><td data-label="Case">Integration key rejected</td><td data-label="What the system does">Like E7 for the presser; the admin alert names HTTP 401 or 403.</td><td data-label="Where it is shown"><span class="badge b-live">Live</span> <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00059">ACR-2026-00059</a> (integration user disabled) · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00034">T27</a></td></tr>
+      <tr><td class="num">E23</td><td data-label="Case">Message sent before the save is committed</td><td data-label="What the system does">Sends are queued only after commit; a rolled-back submit sends nothing.</td><td data-label="Where it is shown"><span class="badge b-tests">Scripts</span> · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00023">T17</a></td></tr>
+      <tr><td class="num">E24</td><td data-label="Case"><code>&lt;</code> or <code>&amp;</code> in user text</td><td data-label="What the system does">Escaped once; long text is cut at Telegram's limit.</td><td data-label="Where it is shown"><span class="badge b-local">Local stack</span> the length cut by unit tests · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00023">T17</a></td></tr>
+      <tr><td class="num">E25</td><td data-label="Case">Connect link leaked or reused</td><td data-label="What the system does">One-time link, valid 15 minutes; a reused link is refused.</td><td data-label="Where it is shown"><span class="badge b-local">Local stack</span> · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00021">T16</a></td></tr>
+      <tr><td class="num">E26</td><td data-label="Case">Inactive employee or disabled service</td><td data-label="What the system does">Submit is blocked; a press is refused.</td><td data-label="Where it is shown"><span class="badge b-tests">Scripts</span> · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00019">T15</a></td></tr>
+      <tr><td class="num">E27</td><td data-label="Case">Duplicate request</td><td data-label="What the system does">A warning with a link to the open request, not a block.</td><td data-label="Where it is shown"><span class="badge b-tests">Scripts</span> · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00019">T15</a></td></tr>
+      <tr><td class="num">E28</td><td data-label="Case">Expiry and a press at the same moment</td><td data-label="What the system does">One wins; the other gets the current status.</td><td data-label="Where it is shown"><span class="badge b-tests">Scripts</span> · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00029">T22</a></td></tr>
+      <tr><td class="num">E29</td><td data-label="Case">Server reboot</td><td data-label="What the system does">Everything starts again on its own.</td><td data-label="Where it is shown"><span class="badge b-live">Live</span> an unplanned reboot on 8 Dec: all containers back in 7 s, nothing done by hand · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00041">T33</a></td></tr>
+      <tr><td class="num">E30</td><td data-label="Case">TLS certificate expires</td><td data-label="What the system does">The server's proxy renews it; valid until 7 Mar 2027.</td><td data-label="Where it is shown"><span class="badge b-live">Live</span> checked, renewal not yet due · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00035">T28</a></td></tr>
+      <tr><td class="num">E31</td><td data-label="Case">Reason reply from the wrong person or on the wrong message</td><td data-label="What the system does">Refused with one neutral reply; nothing is stored.</td><td data-label="Where it is shown"><span class="badge b-live">Live</span> <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00092">ACR-2026-00092</a>, <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00048-1">ACR-2026-00048-1</a> · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00027">T34</a></td></tr>
+      <tr><td class="num">E32</td><td data-label="Case">Several or long reasons</td><td data-label="What the system does">Each reply replaces the reason, earlier ones stay in the history; text is cut at 1000 characters.</td><td data-label="Where it is shown"><span class="badge b-live">Live</span> <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00093">ACR-2026-00093</a> (four replies); the cut by script on the local site · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00027">T34</a></td></tr>
+      <tr><td class="num">E33–35</td><td data-label="Case">Delegation: the delegate is the requester, delegation chains, delegation starting while requests are pending</td><td data-label="What the system does">Delegation is not built.</td><td data-label="Where it is shown"><span class="badge b-nd">Not done</span> backlog <a href="https://erp.vinahrad.space/app/task/TASK-2026-00044">T36</a> (Open)</td></tr>
+      <tr><td class="num">E36</td><td data-label="Case">Resubmit pressed twice, or after "Needed by"</td><td data-label="What the system does">One new round and one new message; after "Needed by" Resubmit is refused.</td><td data-label="Where it is shown"><span class="badge b-live">Live</span> <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00052">ACR-2026-00052</a>; the date refusal on the local site · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00036">T35</a></td></tr>
+      <tr><td class="num">E37</td><td data-label="Case">Connecting from a group chat</td><td data-label="What the system does">Refused; the link is deleted because the group has seen it; the bot asks to connect from a private chat.</td><td data-label="Where it is shown"><span class="badge b-local">Local stack</span> · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00021">T16</a></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="tracker">
+  <h2>The tracker</h2>
+  <p>Open <a href="https://erp.vinahrad.space/app/task/view/report/Welcome%20Aboard%20tasks%20in%20plan%20order">Welcome Aboard tasks in plan order</a> as <code>manager-a</code> and read it top to bottom.</p>
+  <ul class="notes">
+    <li><b>Phases P0 to P8 in the order of work,</b> each followed by its tasks: planning, infrastructure, Telegram transport, the ERPNext data model, integration, edge cases, the dashboard, submission, stretch. A task added later (T39) comes last; its Parent Task shows its phase.</li>
+    <li><b>Open a task</b> for its Result, Done when and Notes, its comments and its history: status moves and who worked on it.</li>
+    <li><b>"Plan change:"</b> at the start of a comment or a task name marks where the plan changed and why, for example T38, the walking skeleton.</li>
+    <li><b><a href="https://erp.vinahrad.space/app/task/TASK-2026-00028">P5 Edge cases</a></b> holds the evidence: each task names its E-numbers, and the table above links them.</li>
+    <li><b>P8 Stretch</b> is still Open: kept as the backlog.</li>
+  </ul>
+</section>
+
+<section id="limits">
+  <h2>Known limits</h2>
+  <ul class="notes">
+    <li><b>Expiry cannot be tried during the review.</b> A request expires 72 hours after it is submitted (earlier if its "Needed by" day ends first), and the reminder comes after 24 hours. Both were shown with a short timeout (E14).</li>
+    <li><b>Failures are shown in the tracker, not asked of you,</b> because they need a system stopped: see <a href="https://erp.vinahrad.space/app/task/TASK-2026-00034">T27</a> for ERPNext, Activepieces and Telegram failures.</li>
+    <li><b>The Activepieces account is read only.</b> Edit buttons are visible, but the server refuses every change.</li>
+    <li><b>One Telegram account connects to one ERPNext user.</b> Connecting <code>manager-a</code> from your Telegram replaces the account connected before.</li>
+    <li><b>A wrong person's press was checked by scripts,</b> not with a second real Telegram account (E5).</li>
+    <li><b>Delegation (E33–E35) is not built;</b> it is backlog task T36.</li>
+    <li><b>A stopped scheduler is not noticed inside ERPNext;</b> the runbook checks it (E8).</li>
+    <li><b>The system runs on the author's own server</b> (Docker Compose, HTTPS), because access to the provided VM did not arrive. Nightly backups stay on the same server.</li>
+    <li><b>A read-only Activepieces account still reads run data,</b> which holds the Telegram webhook secret, so the integration secrets are replaced after the review.</li>
+  </ul>
+</section>
+
+<footer>
+  <p>More detail: <a href="https://github.com/AlionaVr/WelcomeAboard">README</a> · <a href="https://github.com/AlionaVr/WelcomeAboard/blob/main/docs/review-script.md">review script</a> · <a href="https://github.com/AlionaVr/WelcomeAboard/blob/main/docs/PLAN.md">PLAN</a> (architecture, decisions, edge cases) · <a href="https://github.com/AlionaVr/WelcomeAboard/blob/main/docs/runbook.md">runbook</a> · <a href="https://github.com/AlionaVr/welcome_aboard">the ERPNext app</a></p>
+</footer>
+
+</div>
+</body>
+</html>

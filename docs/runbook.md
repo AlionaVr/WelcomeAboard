@@ -127,7 +127,7 @@ Rollback until step 7: start the local Activepieces (and the local ERPNext if it
    - in WSL: that command, `ssh -N -L 8081:<home>/.wa-signup/signup.sock <user>@<host>`; leave it running and open http://localhost:8081. With no user yet the page shows "Create your account": First Name, Last Name, Email, Password, then **Sign up**. Stop the tunnel with Ctrl+C;
    - on the host: `deploy/activepieces/signup-tunnel.sh down`, so the app is reachable only through Caddy again;
    - from now on sign in at `https://flows.<domain>`.
-4. **Activepieces setup.** Steps 1, 3 and 4 of "Set up on a new instance" in [activepieces/README.md](../activepieces/README.md): the Telegram connection, the four variables with the values from the host's `.env`, then import of both flows, the connection picked again in every Telegram step, and **Publish**. Skip step 2: the restored ERPNext has the user and its key.
+4. **Activepieces setup.** Steps 1, 3, 4 and 5 of "Set up on a new instance" in [activepieces/README.md](../activepieces/README.md): the Telegram connection, the four variables with the values from the host's `.env`, then import of both flows, the connection picked again in every Telegram step, and **Publish**. Skip step 2: the restored ERPNext has the user and its key.
 5. **Flow ids and Caddy.** Put each flow's id into the host's `.env` as `WA1_FLOW_ID` and `TELEGRAM_WEBHOOK_FLOW_ID`. The id is the last part of the webhook URL in the flow's Catch Webhook step, and the part after `/flows/` in the editor's address. Then `deploy/dc.sh caddy up -d --force-recreate`, so Caddy lets WA-2's path through.
 6. **ERPNext.** `deploy/dc.sh erpnext start frontend`, so `https://erp.<domain>` answers. Welcome Aboard Settings: **Outbound Webhook URL** `http://activepieces/api/v1/webhooks/<WA1_FLOW_ID>/sync`, **Shared Secret** the new `WA1_WEBHOOK_SECRET`, then Save (Ctrl+S). The restored values point at the local flow and the old secret.
 7. **Telegram webhook.** `deploy/activepieces/set-telegram-webhook.sh`. It checks that `https://flows.<domain>` reaches WA-2 through Caddy, then points the bot there.
@@ -146,6 +146,7 @@ Checks on the host:
 | Certificates (E30) | `echo \| openssl s_client -connect erp.<domain>:443 -servername erp.<domain> 2>/dev/null \| openssl x509 -noout -enddate`, the same for `flows.<domain>`, from WSL | a date more than 30 days ahead (2027-03-07 for both on 2026-12-08); the admin's Caddy renews them |
 | Client address | log in at `https://erp.<domain>`, open `https://erp.<domain>/app/activity-log` and the newest entry of your login | its **IP Address** is your own public address, not a `172.x` one |
 | Whole path | submit a request as an employee in ERPNext, press Approve in Telegram as its approver | state Approved; the message loses its buttons |
+| Scheduler (E8) | `deploy/dc.sh erpnext exec -T backend bench --site erp.<domain> scheduler status` | `Scheduler is enabled for site erp.<domain>`. Nothing inside ERPNext notices a stopped scheduler: retries, expiry and reminders would stop silently |
 
 ## Host: backups
 
