@@ -47,6 +47,11 @@ bench --site "$site" set-config host_name "$host_name"
 # The websocket checks sessions with the backend directly; the browser's origin does not resolve in a container.
 bench set-config -g webserver_host backend
 bench set-config -g -p webserver_port 8000
+# Frappe v15 get_url appends webserver_port to a host_name without a port unless this flag is set (utils/data.py,
+# its only reader), so "Open in ERPNext" would point to https://<site>:8000. Behind Caddy the public URL has none.
+if [[ -n $PUBLIC_DOMAIN ]]; then
+  bench --site "$site" set-config -p restart_supervisor_on_update 1
+fi
 # A new site starts with the scheduler off; expiry and the outbox pass need it (PLAN 2.10).
 bench --site "$site" enable-scheduler
 bench --site "$site" set-config -p developer_mode "$dev_mode"
