@@ -143,6 +143,7 @@ Checks on the host:
 | WA-2 linking | send `/start test-token` to the bot | the `token_invalid` reply |
 | Refusals from outside | `curl -s -o /dev/null -w '%{http_code}\n' https://flows.<domain>/api/v1/webhooks/<WA1_FLOW_ID>/sync`, the same for `/api/v1/authentication/sign-up` | 404 for both |
 | HTTPS end to end | `curl -s -D - -o /dev/null https://erp.<domain>/login`, from WSL | `Strict-Transport-Security`, and `Secure` on every `Set-Cookie` |
+| Certificates (E30) | `echo \| openssl s_client -connect erp.<domain>:443 -servername erp.<domain> 2>/dev/null \| openssl x509 -noout -enddate`, the same for `flows.<domain>`, from WSL | a date more than 30 days ahead (2027-03-07 for both on 2026-12-08); the admin's Caddy renews them |
 | Client address | log in at `https://erp.<domain>`, open `https://erp.<domain>/app/activity-log` and the newest entry of your login | its **IP Address** is your own public address, not a `172.x` one |
 | Whole path | submit a request as an employee in ERPNext, press Approve in Telegram as its approver | state Approved; the message loses its buttons |
 

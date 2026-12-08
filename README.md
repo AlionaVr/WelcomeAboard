@@ -6,8 +6,6 @@ An access request filed in ERPNext is approved with one button in Telegram, and 
 - **Activepieces** is transport only: it carries messages between ERPNext and Telegram and keeps no state.
 - **Telegram** is the approver's interface: Approve and Reject buttons.
 
-<!-- TODO(T33): open every link from a fresh browser before the submission. -->
-
 ## For reviewers
 
 | What | Link | Login |
