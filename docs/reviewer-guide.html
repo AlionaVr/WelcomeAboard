@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Welcome Aboard: гайд для проверяющих</title>
+<title>Welcome Aboard: гайд</title>
 <!-- The password cells hold placeholders here; only the copy attached to the submission message has the passwords. -->
 <style>
 :root {
@@ -17,15 +17,6 @@
   --accent-soft: #e4f0f4;
   --code-bg: #eef0f2;
   --live: #1b6e40;
-  --live-bg: #e2f3e8;
-  --local: #2a5b97;
-  --local-bg: #e5edf8;
-  --tests: #7d5300;
-  --tests-bg: #f9eed6;
-  --design: #535b63;
-  --design-bg: #eaecee;
-  --nd: #9a3434;
-  --nd-bg: #f7e3e3;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -38,15 +29,6 @@
     --accent-soft: #1b323c;
     --code-bg: #262b31;
     --live: #86d3a3;
-    --live-bg: #17362a;
-    --local: #95b9ea;
-    --local-bg: #1a2b44;
-    --tests: #e6c275;
-    --tests-bg: #382c13;
-    --design: #b7bec5;
-    --design-bg: #2a3036;
-    --nd: #eea3a3;
-    --nd-bg: #432323;
   }
 }
 :root[data-theme="dark"] {
@@ -59,15 +41,6 @@
   --accent-soft: #1b323c;
   --code-bg: #262b31;
   --live: #86d3a3;
-  --live-bg: #17362a;
-  --local: #95b9ea;
-  --local-bg: #1a2b44;
-  --tests: #e6c275;
-  --tests-bg: #382c13;
-  --design: #b7bec5;
-  --design-bg: #2a3036;
-  --nd: #eea3a3;
-  --nd-bg: #432323;
 }
 
 * { box-sizing: border-box; }
@@ -175,34 +148,8 @@ ol.steps > li::before {
 .see strong { color: var(--live); }
 .see ul { margin: 4px 0 0; padding-left: 18px; }
 
-.badge {
-  display: inline-block;
-  font-size: 0.76rem;
-  font-weight: 600;
-  padding: 1px 8px;
-  border-radius: 999px;
-  white-space: nowrap;
-  margin-right: 4px;
-}
-.b-live { color: var(--live); background: var(--live-bg); }
-.b-local { color: var(--local); background: var(--local-bg); }
-.b-tests { color: var(--tests); background: var(--tests-bg); }
-.b-design { color: var(--design); background: var(--design-bg); }
-.b-nd { color: var(--nd); background: var(--nd-bg); }
-.legend { list-style: none; padding: 0; margin: 0 0 12px; font-size: 0.93rem; }
-.legend li { margin-bottom: 4px; }
-.counts {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 8px;
-  margin: 0 0 16px;
-}
-.counts div { background: var(--bg); border-radius: 8px; padding: 8px 10px; }
-.counts b { display: block; font-size: 1.35rem; line-height: 1.2; }
-.counts span { font-size: 0.82rem; color: var(--muted); }
-.edge td:nth-child(4) { min-width: 210px; }
-.edge a { white-space: nowrap; }
 .nw { white-space: nowrap; }
+h3.sub { margin-top: 18px; }
 
 footer { color: var(--muted); font-size: 0.9rem; padding: 4px 4px 0; }
 footer a { color: var(--muted); }
@@ -212,7 +159,6 @@ footer a { color: var(--muted); }
   h1 { font-size: 1.45rem; }
   section { padding: 16px 14px 8px; border-radius: 10px; }
   .what { grid-template-columns: 1fr; gap: 8px; }
-  .counts { grid-template-columns: repeat(2, 1fr); }
   table.stack thead { display: none; }
   table.stack, table.stack tbody, table.stack tr, table.stack td { display: block; width: 100%; }
   table.stack tr { border-bottom: 1px solid var(--border); padding: 8px 0; }
@@ -226,11 +172,6 @@ footer a { color: var(--muted); }
     letter-spacing: 0.04em;
     color: var(--muted);
   }
-  .edge td:nth-child(4) { min-width: 0; }
-  table.edge.stack td[data-label]::before { content: none; }
-  .edge td.num, .edge td:nth-child(2) { display: inline; }
-  .edge td:nth-child(2) { font-weight: 600; padding-left: 6px; }
-  .edge td:nth-child(3) { margin-top: 2px; }
   .logins td:first-child { white-space: normal; }
   ol.steps > li { padding-left: 40px; }
 }
@@ -240,7 +181,7 @@ footer a { color: var(--muted); }
 <div class="page">
 
 <header>
-  <h1>Welcome Aboard: гайд для проверяющих</h1>
+  <h1>Welcome Aboard: гайд</h1>
   <p class="lead">Заявки на доступ в ERPNext, решение одной кнопкой в Telegram. Всё, что нужно для проверки, собрано на этой странице.</p>
 </header>
 
@@ -248,7 +189,6 @@ footer a { color: var(--muted); }
   <a href="#what">Что это</a>
   <a href="#logins">Ссылки и логины</a>
   <a href="#start">С чего начать</a>
-  <a href="#edge">Пограничные случаи</a>
   <a href="#tracker">Трекер</a>
   <a href="#limits">Ограничения</a>
 </nav>
@@ -347,7 +287,7 @@ footer a { color: var(--muted); }
       <tr>
         <td data-label="Где"><a href="https://erp.vinahrad.space/app/task/view/report/Welcome%20Aboard%20tasks%20in%20plan%20order">Трекер</a></td>
         <td data-label="Логин"><code>manager-a</code></td>
-        <td data-label="Пароль" class="pw">тот же</td>
+        <td data-label="Пароль" class="pw"><code>{{PW_MANAGER_A}}</code></td>
         <td data-label="Для чего">Сохранённый отчёт <i>Welcome Aboard tasks in plan order</i>, только чтение.</td>
       </tr>
     </tbody>
@@ -357,6 +297,12 @@ footer a { color: var(--muted); }
     <li><b>Кто есть кто:</b> в ERPNext вы создаёте заявки как <code>employee-a</code>, а в Telegram решаете как <code>manager-a</code>. Поэтому нажатие Approve — это решение менеджера по заявке сотрудника, а не одобрение собственной заявки.</li>
     <li><b>Один аккаунт Telegram подключается только к одному пользователю.</b> Поэтому для комплекта B нужен второй аккаунт Telegram.</li>
   </ul>
+  <h3 class="sub">README на GitHub (на английском)</h3>
+  <ul class="notes">
+    <li><a href="https://github.com/AlionaVr/WelcomeAboard">README проекта</a> — что это за система, ссылки для проверки, как она работает, где описаны пограничные случаи (edge cases) и что где лежит в репозитории.</li>
+    <li><a href="https://github.com/AlionaVr/WelcomeAboard/blob/main/activepieces/README.md">README потоков Activepieces</a> — что делают WA-1 и WA-2, что они получают и отвечают, как собрать их заново.</li>
+    <li><a href="https://github.com/AlionaVr/welcome_aboard">README приложения ERPNext</a> — что где лежит в приложении welcome_aboard: DocType, API для Activepieces, правила согласования, тесты.</li>
+  </ul>
 </section>
 
 <section id="start">
@@ -365,17 +311,17 @@ footer a { color: var(--muted); }
   <ol class="steps">
     <li>
       <h3>Подключите Telegram (один раз)</h3>
-      <p>Войдите в ERPNext как <code>manager-a</code> и откройте <a href="https://erp.vinahrad.space/app/connect-telegram">Connect Telegram</a> (ярлык есть и на рабочем пространстве Welcome Aboard). Нажмите кнопку: бот откроется в Telegram. Нажмите <b>Start</b>.</p>
+      <p>Войдите в ERPNext как <code>manager-a</code> и откройте <a href="https://erp.vinahrad.space/app/connect-telegram">Connect Telegram</a> (ярлык есть и на рабочем пространстве <a href="https://erp.vinahrad.space/app/welcome-aboard">Welcome Aboard</a>). Нажмите кнопку на этой странице: бот откроется в Telegram. Нажмите <b>Start</b>.</p>
       <div class="see"><strong>Вы увидите</strong> ответ бота о том, что ваш Telegram подключён к Manager A. Если создать заявку до этого шага, ничего не потеряется: в ней будет «Waiting: the approver has not connected Telegram», а сообщение придёт сразу после подключения.</div>
     </li>
     <li>
       <h3>Откройте всё</h3>
-      <p>Откройте ERPNext, Activepieces, бота и трекер по ссылкам из таблицы выше.</p>
+      <p>Откройте <a href="https://erp.vinahrad.space">ERPNext</a>, <a href="https://flows.vinahrad.space">Activepieces</a>, <a href="https://t.me/welcome_aboardbot">бота</a> и <a href="https://erp.vinahrad.space/app/task/view/report/Welcome%20Aboard%20tasks%20in%20plan%20order">трекер</a>.</p>
       <div class="see"><strong>Вы увидите,</strong> что все четыре открываются по HTTPS без предупреждений браузера. ERPNext и трекер сначала просят войти.</div>
     </li>
     <li>
       <h3>Одобрение из Telegram</h3>
-      <p>Как <code>employee-a</code> вы попадаете на <b>My Access Requests</b>. Нажмите <b>New Access Request</b>: сотрудник уже заполнен. Выберите тип заявки, один или несколько сервисов с уровнем доступа, дату «Needed by» и причину. Сохраните, затем нажмите <b>Submit</b>. После этого нажмите <b>Approve</b> в Telegram.</p>
+      <p>Войдите как <code>employee-a</code>: вы попадаете на <a href="https://erp.vinahrad.space/app/my-access-requests">My Access Requests</a>. Нажмите <b>New Access Request</b> (или сразу откройте <a href="https://erp.vinahrad.space/app/access-request/new">новую заявку</a>): сотрудник уже заполнен. Выберите тип заявки, один или несколько сервисов с уровнем доступа, дату «Needed by» и причину. Нажмите <b>Save</b>, затем <b>Submit</b>. После этого нажмите <b>Approve</b> в сообщении <a href="https://t.me/welcome_aboardbot">бота</a>.</p>
       <div class="see"><strong>Вы увидите</strong>
         <ul>
           <li>в ERPNext: <b>Pending Approval</b>, согласующий Manager A, а статус Telegram говорит, что сообщение отправлено;</li>
@@ -387,99 +333,40 @@ footer a { color: var(--muted); }
     </li>
     <li>
       <h3>Отклонение с причиной</h3>
-      <p>Создайте ещё одну заявку и нажмите <b>Reject</b>. Затем ответьте на это сообщение короткой причиной (свайп по сообщению или правый клик → Reply).</p>
-      <div class="see"><strong>Вы увидите</strong> уведомление «Rejected ❌», сообщение с окончанием «❌ Rejected by you · &lt;время&gt;. Reply to this message to add a reason (optional).» и статус <b>Rejected</b> в ERPNext. На ваш ответ бот напишет «Reason saved for ACR-…», а причина появится в поле <b>Decision Comment</b>.</div>
+      <p>Создайте ещё одну <a href="https://erp.vinahrad.space/app/access-request/new">заявку</a> и нажмите <b>Reject</b> в Telegram. Затем ответьте на это сообщение короткой причиной (свайп по сообщению или правый клик → Reply).</p>
+      <div class="see"><strong>Вы увидите</strong> уведомление «Rejected ❌», сообщение с окончанием «❌ Rejected by you · &lt;время&gt;. Reply to this message to add a reason (optional).» и статус <b>Rejected</b> в ERPNext. На ваш ответ бот напишет «Reason saved for ACR-…», а причина появится в поле <b>Decision Comment</b> заявки.</div>
     </li>
     <li>
       <h3>Права доступа, как <code>employee-a</code></h3>
-      <p>Посмотрите список заявок и любую заявку. Затем скопируйте адрес заявки другого сотрудника из окна <code>manager-a</code> и откройте его в окне <code>employee-a</code>.</p>
+      <p>Откройте <a href="https://erp.vinahrad.space/app/access-request">список заявок</a> и любую заявку из него. Затем в окне <code>manager-a</code> откройте тот же <a href="https://erp.vinahrad.space/app/access-request">список заявок</a>, скопируйте адрес заявки другого сотрудника и откройте его в окне <code>employee-a</code>.</p>
       <div class="see"><strong>Вы увидите</strong> только заявки, созданные <code>employee-a</code>; ни на одной нет Approve или Reject, включая собственные; на чужой заявке — «Not permitted … Insufficient Permission for Access Request ACR-…».</div>
     </li>
     <li>
       <h3>Нажмите кнопку дважды</h3>
-      <p>Создайте новую заявку и быстро нажмите <b>Approve</b> два раза.</p>
-      <div class="see"><strong>Вы увидите</strong> только одно решение. Второе нажатие отвечает текущим статусом, например «✅ Approved by you · &lt;время&gt;», и ничего не меняет. В истории одно одобрение.</div>
+      <p>Создайте <a href="https://erp.vinahrad.space/app/access-request/new">новую заявку</a> и быстро нажмите <b>Approve</b> в Telegram два раза.</p>
+      <div class="see"><strong>Вы увидите</strong> только одно решение. Второе нажатие отвечает текущим статусом, например «✅ Approved by you · &lt;время&gt;», и ничего не меняет. В истории заявки одно одобрение.</div>
     </li>
     <li>
       <h3>Откройте старое сообщение</h3>
-      <p>Прокрутите вверх к сообщению из шага 2 или 3. Сделать сообщение устаревшим можно ещё двумя способами: как <code>employee-a</code> нажмите <b>Cancel</b> у ожидающей заявки; как <code>manager-a</code> одобрите ожидающую заявку в ERPNext, а не в Telegram.</p>
+      <p>Прокрутите чат с ботом вверх к сообщению из шага 2 или 3. Сделать сообщение устаревшим можно ещё двумя способами: как <code>employee-a</code> откройте ожидающую заявку и нажмите <b>Cancel</b>; как <code>manager-a</code> одобрите ожидающую заявку в ERPNext, а не в Telegram.</p>
       <div class="see"><strong>Вы увидите</strong> итоговый статус и никаких кнопок решения; «Open in ERPNext» по-прежнему открывает заявку. Сообщение отменённой заявки показывает «🚫 Cancelled by the requester», решённой в ERPNext — «✅ Approved in ERPNext by …».</div>
     </li>
     <li>
       <h3>Взгляд менеджера</h3>
-      <p>Как <code>manager-a</code> откройте рабочее пространство <b>Welcome Aboard</b> в боковой панели. Графики заполнены демо-историей за шесть недель от пользователей <code>history-employee</code>.</p>
+      <p>Как <code>manager-a</code> откройте рабочее пространство <a href="https://erp.vinahrad.space/app/welcome-aboard">Welcome Aboard</a>. Графики заполнены демо-историей за шесть недель от пользователей <code>history-employee</code>.</p>
       <div class="see"><strong>Вы увидите</strong> числовые карточки: заявки в ожидании, просроченные, одобренные, отклонённые и истёкшие, среднее время до решения в часах; графики по неделям и разбивку по статусам; в разделе <b>Telegram delivery</b> — карточки сообщений, которые ждут подключения Telegram, не доставлены или застряли. Клик по карточке открывает её список. У <code>employee-a</code> этого пространства в боковой панели нет.</div>
     </li>
     <li>
       <h3>Activepieces</h3>
-      <p>Войдите под аккаунтом только для чтения и откройте проект с потоками по ссылке из таблицы выше.</p>
-      <div class="see"><strong>Вы увидите</strong> два потока: <b><span class="nw">WA-1</span></b> (ERPNext → Telegram) отправляет и редактирует сообщения; <b><span class="nw">WA-2</span></b> (Telegram → ERPNext) принимает нажатия, <code>/start</code> и ответы, вызывает ERPNext и отвечает. В разделе <b>Runs</b> каждое ваше нажатие — один запуск <span class="nw">WA-2</span>. «Already decided» и другие отказы завершаются зелёным: это ответы, а не сбои.</div>
+      <p>Войдите в <a href="https://flows.vinahrad.space">Activepieces</a> под аккаунтом только для чтения. Откройте <a href="https://flows.vinahrad.space/projects/s95l9t56d04uhb2GQihMP/automations">проект с потоками</a>, затем <a href="https://flows.vinahrad.space/projects/s95l9t56d04uhb2GQihMP/runs">Runs</a>, чтобы увидеть запуски.</p>
+      <div class="see"><strong>Вы увидите</strong> два потока: <b><span class="nw">WA-1</span></b> (ERPNext → Telegram) отправляет и редактирует сообщения; <b><span class="nw">WA-2</span></b> (Telegram → ERPNext) принимает нажатия, <code>/start</code> и ответы, вызывает ERPNext и отвечает. В <b>Runs</b> каждое ваше нажатие — один запуск <span class="nw">WA-2</span>. «Already decided» и другие отказы завершаются зелёным: это ответы, а не сбои.</div>
     </li>
     <li>
       <h3>Трекер</h3>
-      <p>Откройте трекер как <code>manager-a</code> и читайте сверху вниз; <a href="#tracker">как его читать</a> — ниже.</p>
+      <p>Откройте <a href="https://erp.vinahrad.space/app/task/view/report/Welcome%20Aboard%20tasks%20in%20plan%20order">трекер</a> как <code>manager-a</code> и читайте сверху вниз; <a href="#tracker">как его читать</a> — ниже.</p>
     </li>
   </ol>
   <p class="small muted">Полный сценарий со всеми деталями (на английском): <a href="https://github.com/AlionaVr/WelcomeAboard/blob/main/docs/review-script.md">docs/review-script.md</a>.</p>
-</section>
-
-<section id="edge">
-  <h2>Пограничные случаи (edge cases)</h2>
-  <p>В плане 37 случаев, от E1 до E37 (<a href="https://github.com/AlionaVr/WelcomeAboard/blob/main/docs/PLAN.md#4-edge-cases">PLAN, раздел 4</a>). Большинство закрыто несколькими правилами, сделанными один раз: каждое нажатие заново проверяется в ERPNext по текущим данным под блокировкой; каждое сообщение в Telegram перерисовывается из текущего состояния заявки; каждая отправка повторяется, пока не пройдёт или не будет помечена как неудачная, и все сбои видны.</p>
-  <div class="counts" role="list">
-    <div role="listitem"><b>21</b><span>показаны вживую на этом сервере</span></div>
-    <div role="listitem"><b>3</b><span>показаны на локальном стенде с настоящим ботом</span></div>
-    <div role="listitem"><b>9</b><span>показаны скриптами на локальном сайте</span></div>
-    <div role="listitem"><b>1</b><span>закрыт устройством системы (E8)</span></div>
-    <div role="listitem"><b>3</b><span>не сделаны (E33–E35)</span></div>
-  </div>
-  <ul class="legend">
-    <li><span class="badge b-live">Вживую</span> показано на этом сервере. Откройте заявку как <code>manager-a</code>: история внизу формы показывает каждый шаг.</li>
-    <li><span class="badge b-local">Локальный стенд</span> показано до переезда на этот сервер, на локальной копии с настоящим ботом и Activepieces.</li>
-    <li><span class="badge b-tests">Скрипты</span> проверочные скрипты на локальном сайте и юнит-тесты, без прохода руками от начала до конца.</li>
-    <li><span class="badge b-design">Устройство</span> закрыто устройством системы, отдельного демо нет. <span class="badge b-nd">Не сделано</span> в бэклоге.</li>
-  </ul>
-  <p class="small muted">Ссылки на задачи (T22 и другие) открывают задачу трекера с доказательствами.</p>
-  <table class="edge stack">
-    <thead><tr><th>№</th><th>Случай</th><th>Что делает система</th><th>Где показано</th></tr></thead>
-    <tbody>
-      <tr><td class="num">E1</td><td data-label="Случай">Кнопка нажата дважды</td><td data-label="Что делает система">Одно решение. Второе нажатие получает текущий статус и ничего не добавляет в историю.</td><td data-label="Где показано"><span class="badge b-live">Вживую</span> <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00045">ACR-2026-00045</a> · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00029">T22</a></td></tr>
-      <tr><td class="num">E2</td><td data-label="Случай">Approve и Reject почти одновременно</td><td data-label="Что делает система">Побеждает первое нажатие; второе получает текущий статус.</td><td data-label="Где показано"><span class="badge b-live">Вживую</span> <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00046">ACR-2026-00046</a> (быстрые нажатия); по-настоящему параллельные вызовы — скриптом · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00029">T22</a></td></tr>
-      <tr><td class="num">E3</td><td data-label="Случай">Старое сообщение, заявка уже закрыта</td><td data-label="Что делает система">Уведомление с реальным статусом; сообщение перерисовывается в итоговый текст, что заодно чинит правку, которая раньше не прошла.</td><td data-label="Где показано"><span class="badge b-live">Вживую</span> <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00056">ACR-2026-00056</a> · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00030">T23</a></td></tr>
-      <tr><td class="num">E4</td><td data-label="Случай">Старое сообщение из прошлого раунда (переназначение или повторная подача)</td><td data-label="Что делает система">Отказ; старое сообщение показывает «Reassigned to …» или остаётся «Expired».</td><td data-label="Где показано"><span class="badge b-live">Вживую</span> <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00049">ACR-2026-00049</a>, <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00031">ACR-2026-00031</a>, <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00052">ACR-2026-00052</a> · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00032">T25</a>, <a href="https://erp.vinahrad.space/app/task/TASK-2026-00036">T35</a></td></tr>
-      <tr><td class="num">E5</td><td data-label="Случай">Нажимает не тот человек</td><td data-label="Что делает система">Отказ до того, как прочитано что-либо о заявке; ничего не меняется; попытка записывается.</td><td data-label="Где показано"><span class="badge b-tests">Скрипты</span> и имитация нажатия от неподключённого аккаунта; второго настоящего аккаунта Telegram не было · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00031">T24</a></td></tr>
-      <tr><td class="num">E6</td><td data-label="Случай">Одобрение собственной заявки (интерфейс, API, Telegram)</td><td data-label="Что делает система">Заявка никогда не уходит к своему автору; любой путь отказывает и записывает попытку.</td><td data-label="Где показано"><span class="badge b-tests">Скрипты</span> на локальном сайте; на этом сервере — только связанный отказ в Reassign, <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00050">ACR-2026-00050</a> · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00019">T15</a>, <a href="https://erp.vinahrad.space/app/task/TASK-2026-00031">T24</a></td></tr>
-      <tr><td class="num">E7</td><td data-label="Случай">ERPNext недоступен в момент нажатия</td><td data-label="Что делает система">Всплывающее окно: выбор мог не сохраниться, проверьте сообщение через минуту; кнопки остаются; в чат администратора приходит оповещение; запуск помечается неудачным.</td><td data-label="Где показано"><span class="badge b-live">Вживую</span> <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00058">ACR-2026-00058</a> · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00034">T27</a></td></tr>
-      <tr><td class="num">E8</td><td data-label="Случай">ERPNext недоступен или фоновые обработчики остановлены при подаче</td><td data-label="Что делает система">Отправки повторяются; карточка «Delivery Stuck» считает опоздавшие. Остановленный планировщик внутри ERPNext не заметен, поэтому его проверяет runbook.</td><td data-label="Где показано"><span class="badge b-design">Устройство</span> восстановление идёт тем же путём повторов, что в E9 · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00023">T17</a></td></tr>
-      <tr><td class="num">E9</td><td data-label="Случай">Activepieces недоступен при подаче</td><td data-label="Что делает система">ERPNext повторяет отправку с растущими паузами; сообщение приходит один раз. После слишком многих сбоев уведомляется администратор.</td><td data-label="Где показано"><span class="badge b-live">Вживую</span> <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00061">ACR-2026-00061</a> · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00034">T27</a></td></tr>
-      <tr><td class="num">E10</td><td data-label="Случай">Activepieces недоступен в момент нажатия</td><td data-label="Что делает система">Telegram хранит нажатие и доставляет его снова; оно проверяется по текущему состоянию.</td><td data-label="Где показано"><span class="badge b-live">Вживую</span> <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00057">ACR-2026-00057</a> (доставлено через 28 с после перезапуска) · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00034">T27</a></td></tr>
-      <tr><td class="num">E11</td><td data-label="Случай">Ошибки Telegram или лимит запросов</td><td data-label="Что делает система">Повторы с ожиданием, сколько просит Telegram; решения в ERPNext никогда не ждут Telegram.</td><td data-label="Где показано"><span class="badge b-tests">Скрипты</span> с заглушкой вместо Telegram · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00034">T27</a></td></tr>
-      <tr><td class="num">E12</td><td data-label="Случай">Согласующий заблокировал бота</td><td data-label="Что делает система">Отправка помечается неудачной, приходят уведомления в колокольчик; повторное подключение Telegram отправляет сообщение заново.</td><td data-label="Где показано"><span class="badge b-live">Вживую</span> <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00060">ACR-2026-00060</a> · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00034">T27</a></td></tr>
-      <tr><td class="num">E13</td><td data-label="Случай">Согласующий не подключил Telegram</td><td data-label="Что делает система">Подача работает; заявка показывает «Waiting…»; сообщение уходит сразу после подключения.</td><td data-label="Где показано"><span class="badge b-live">Вживую</span> <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00031">ACR-2026-00031</a> · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00021">T16</a>, <a href="https://erp.vinahrad.space/app/task/TASK-2026-00034">T27</a></td></tr>
-      <tr><td class="num">E14</td><td data-label="Случай">Никто не принимает решение</td><td data-label="Что делает система">Одно напоминание ответом на сообщение; в срок заявка истекает, сообщение показывает «Expired».</td><td data-label="Где показано"><span class="badge b-live">Вживую</span> с коротким таймаутом: <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00051">ACR-2026-00051</a> (напоминание), <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00052">ACR-2026-00052</a> (истекла) · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00033">T26</a></td></tr>
-      <tr><td class="num">E15</td><td data-label="Случай">Дубль сообщения в Telegram</td><td data-label="Что делает система">Лишнее сообщение подхватывается при первом нажатии и дальше обновляется вместе с заявкой.</td><td data-label="Где показано"><span class="badge b-tests">Скрипты</span> · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00030">T23</a></td></tr>
-      <tr><td class="num">E16</td><td data-label="Случай">Заявка отменена после отправки</td><td data-label="Что делает система">Сообщение показывает «🚫 Cancelled by the requester» без кнопок.</td><td data-label="Где показано"><span class="badge b-live">Вживую</span> <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00048">ACR-2026-00048</a>, <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00062">ACR-2026-00062</a> (отмена из Expired) · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00032">T25</a>, <a href="https://erp.vinahrad.space/app/task/TASK-2026-00036">T35</a></td></tr>
-      <tr><td class="num">E17</td><td data-label="Случай">Заявка изменена после отправки</td><td data-label="Что делает система">Отправленная заявка заблокирована. Cancel и Amend создают новую заявку и новое сообщение; старое показывает «Cancelled, replaced by …».</td><td data-label="Где показано"><span class="badge b-live">Вживую</span> <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00048-1">ACR-2026-00048-1</a> · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00032">T25</a></td></tr>
-      <tr><td class="num">E18</td><td data-label="Случай">Решение принято в интерфейсе ERPNext</td><td data-label="Что делает система">Сообщение показывает «Approved in ERPNext by …».</td><td data-label="Где показано"><span class="badge b-live">Вживую</span> <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00047">ACR-2026-00047</a> · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00032">T25</a></td></tr>
-      <tr><td class="num">E19</td><td data-label="Случай">Сменился согласующий (Reassign)</td><td data-label="Что делает система">Новый раунд и сообщение новому согласующему; старое сообщение показывает «Reassigned to …».</td><td data-label="Где показано"><span class="badge b-live">Вживую</span> <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00031">ACR-2026-00031</a> · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00032">T25</a></td></tr>
-      <tr><td class="num">E20</td><td data-label="Случай">Поддельные вызовы вебхуков Activepieces</td><td data-label="Что делает система">Без правильного секрета <span class="nw">WA-1</span> завершает запуск ошибкой, а <span class="nw">WA-2</span> запуск не создаёт; ничего не меняется.</td><td data-label="Где показано"><span class="badge b-live">Вживую</span> на этом сервере · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00035">T28</a></td></tr>
-      <tr><td class="num">E21</td><td data-label="Случай">Поддельные данные кнопки</td><td data-label="Что делает система">Данные кнопки ничего не разрешают: ERPNext определяет заявку по нажатому сообщению.</td><td data-label="Где показано"><span class="badge b-tests">Скрипты</span> · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00031">T24</a></td></tr>
-      <tr><td class="num">E22</td><td data-label="Случай">Ключ интеграции отклонён</td><td data-label="Что делает система">Для нажавшего — как E7; оповещение администратору называет HTTP 401 или 403.</td><td data-label="Где показано"><span class="badge b-live">Вживую</span> <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00059">ACR-2026-00059</a> (интеграционный пользователь отключён) · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00034">T27</a></td></tr>
-      <tr><td class="num">E23</td><td data-label="Случай">Сообщение ушло до сохранения заявки</td><td data-label="Что делает система">Отправка ставится в очередь только после коммита; откаченная подача ничего не отправляет.</td><td data-label="Где показано"><span class="badge b-tests">Скрипты</span> · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00023">T17</a></td></tr>
-      <tr><td class="num">E24</td><td data-label="Случай"><code>&lt;</code> или <code>&amp;</code> в тексте пользователя</td><td data-label="Что делает система">Экранируются один раз; длинный текст обрезается по лимиту Telegram.</td><td data-label="Где показано"><span class="badge b-local">Локальный стенд</span> обрезка — юнит-тестами · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00023">T17</a></td></tr>
-      <tr><td class="num">E25</td><td data-label="Случай">Ссылка подключения утекла или использована повторно</td><td data-label="Что делает система">Ссылка одноразовая и действует 15 минут; повторное использование отклоняется.</td><td data-label="Где показано"><span class="badge b-local">Локальный стенд</span> · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00021">T16</a></td></tr>
-      <tr><td class="num">E26</td><td data-label="Случай">Неактивный сотрудник или отключённый сервис</td><td data-label="Что делает система">Подача заблокирована; нажатие отклоняется.</td><td data-label="Где показано"><span class="badge b-tests">Скрипты</span> · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00019">T15</a></td></tr>
-      <tr><td class="num">E27</td><td data-label="Случай">Повторная заявка на то же</td><td data-label="Что делает система">Предупреждение со ссылкой на открытую заявку, без запрета.</td><td data-label="Где показано"><span class="badge b-tests">Скрипты</span> · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00019">T15</a></td></tr>
-      <tr><td class="num">E28</td><td data-label="Случай">Истечение срока и нажатие в один момент</td><td data-label="Что делает система">Побеждает одно; другое получает текущий статус.</td><td data-label="Где показано"><span class="badge b-tests">Скрипты</span> · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00029">T22</a></td></tr>
-      <tr><td class="num">E29</td><td data-label="Случай">Перезагрузка сервера</td><td data-label="Что делает система">Всё поднимается само.</td><td data-label="Где показано"><span class="badge b-live">Вживую</span> незапланированная перезагрузка 8 декабря: все контейнеры поднялись за 7 с, руками ничего не делали · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00041">T33</a></td></tr>
-      <tr><td class="num">E30</td><td data-label="Случай">Истекает TLS-сертификат</td><td data-label="Что делает система">Прокси сервера продлевает его сам; сейчас он действует до 7 марта 2027.</td><td data-label="Где показано"><span class="badge b-live">Вживую</span> проверено, срок продления ещё не наступил · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00035">T28</a></td></tr>
-      <tr><td class="num">E31</td><td data-label="Случай">Причина отказа от не того человека или к не тому сообщению</td><td data-label="Что делает система">Отказ одним нейтральным ответом; ничего не сохраняется.</td><td data-label="Где показано"><span class="badge b-live">Вживую</span> <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00092">ACR-2026-00092</a>, <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00048-1">ACR-2026-00048-1</a> · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00027">T34</a></td></tr>
-      <tr><td class="num">E32</td><td data-label="Случай">Несколько причин или очень длинная</td><td data-label="Что делает система">Каждый ответ заменяет причину, прежние остаются в истории; текст обрезается до 1000 символов.</td><td data-label="Где показано"><span class="badge b-live">Вживую</span> <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00093">ACR-2026-00093</a> (четыре ответа); обрезка — скриптом на локальном сайте · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00027">T34</a></td></tr>
-      <tr><td class="num">E33–35</td><td data-label="Случай">Делегирование: делегат — сам автор заявки, цепочки делегирования, делегирование начинается при ожидающих заявках</td><td data-label="Что делает система">Делегирование не реализовано.</td><td data-label="Где показано"><span class="badge b-nd">Не сделано</span> бэклог, <a href="https://erp.vinahrad.space/app/task/TASK-2026-00044">T36</a> (Open)</td></tr>
-      <tr><td class="num">E36</td><td data-label="Случай">Resubmit нажат дважды или после «Needed by»</td><td data-label="Что делает система">Один новый раунд и одно новое сообщение; после «Needed by» Resubmit отклоняется.</td><td data-label="Где показано"><span class="badge b-live">Вживую</span> <a href="https://erp.vinahrad.space/app/access-request/ACR-2026-00052">ACR-2026-00052</a>; отказ по дате — на локальном сайте · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00036">T35</a></td></tr>
-      <tr><td class="num">E37</td><td data-label="Случай">Подключение из группового чата</td><td data-label="Что делает система">Отказ; ссылка удаляется, потому что группа её видела; бот просит подключиться из личного чата.</td><td data-label="Где показано"><span class="badge b-local">Локальный стенд</span> · <a href="https://erp.vinahrad.space/app/task/TASK-2026-00021">T16</a></td></tr>
-    </tbody>
-  </table>
 </section>
 
 <section id="tracker">
@@ -489,7 +376,6 @@ footer a { color: var(--muted); }
     <li><b>Фазы P0–P8 идут в порядке работы,</b> за каждой — её задачи: планирование, инфраструктура, транспорт Telegram, модель данных ERPNext, интеграция, пограничные случаи, дашборд, сдача, stretch. Задача, добавленная позже (T39), стоит последней; её фаза видна в поле Parent Task.</li>
     <li><b>Откройте задачу,</b> чтобы увидеть Result, Done when и Notes, комментарии и историю: смены статуса и кто над ней работал.</li>
     <li><b>«Plan change:»</b> в начале комментария или названия задачи отмечает, где и почему менялся план, например T38, walking skeleton.</li>
-    <li><b><a href="https://erp.vinahrad.space/app/task/TASK-2026-00028">P5 Edge cases</a></b> содержит доказательства: каждая задача называет свои номера E, а таблица выше ссылается на эти задачи.</li>
     <li><b>P8 Stretch</b> пока в статусе Open: оставлена как бэклог.</li>
   </ul>
 </section>
@@ -497,20 +383,17 @@ footer a { color: var(--muted); }
 <section id="limits">
   <h2>Известные ограничения</h2>
   <ul class="notes">
-    <li><b>Истечение срока не проверить во время ревью.</b> Заявка истекает через 72 часа после подачи (раньше, если раньше заканчивается день «Needed by»), напоминание приходит через 24 часа. Оба случая показаны с коротким таймаутом (E14).</li>
+    <li><b>Истечение срока не проверить во время ревью.</b> Заявка истекает через 72 часа после подачи (раньше, если раньше заканчивается день «Needed by»), напоминание приходит через 24 часа. Оба случая показаны с коротким таймаутом.</li>
     <li><b>Сбои показаны в трекере, а не предлагаются вам,</b> потому что для них нужно остановить часть системы: см. <a href="https://erp.vinahrad.space/app/task/TASK-2026-00034">T27</a> — сбои ERPNext, Activepieces и Telegram.</li>
     <li><b>Аккаунт Activepieces — только для чтения.</b> Кнопки редактирования видны, но сервер отклоняет любое изменение.</li>
     <li><b>Один аккаунт Telegram подключается только к одному пользователю ERPNext.</b> Подключение <code>manager-a</code> с вашего Telegram заменяет аккаунт, подключённый раньше.</li>
-    <li><b>Нажатие не тем человеком проверено скриптами,</b> а не со вторым настоящим аккаунтом Telegram (E5).</li>
-    <li><b>Делегирование (E33–E35) не реализовано;</b> это задача бэклога T36.</li>
-    <li><b>Остановленный планировщик внутри ERPNext не заметен;</b> его проверяет runbook (E8).</li>
-    <li><b>Система работает на собственном сервере автора</b> (Docker Compose, HTTPS), потому что доступ к выданной VM не пришёл. Ночные бэкапы хранятся на том же сервере.</li>
+    <li><b>Система работает на собственном сервере автора</b> (Docker Compose, HTTPS). Ночные бэкапы хранятся на том же сервере.</li>
     <li><b>Аккаунт Activepieces только для чтения всё равно видит данные запусков,</b> а в них есть секрет вебхука Telegram, поэтому после ревью секреты интеграции заменяются.</li>
   </ul>
 </section>
 
 <footer>
-  <p>Подробнее (на английском): <a href="https://github.com/AlionaVr/WelcomeAboard">README</a> · <a href="https://github.com/AlionaVr/WelcomeAboard/blob/main/docs/review-script.md">сценарий проверки</a> · <a href="https://github.com/AlionaVr/WelcomeAboard/blob/main/docs/PLAN.md">PLAN</a> (архитектура, решения, пограничные случаи) · <a href="https://github.com/AlionaVr/WelcomeAboard/blob/main/docs/runbook.md">runbook</a> · <a href="https://github.com/AlionaVr/welcome_aboard">приложение ERPNext</a></p>
+  <p>Ещё на GitHub (на английском): <a href="https://github.com/AlionaVr/WelcomeAboard/blob/main/docs/review-script.md">сценарий проверки</a> · <a href="https://github.com/AlionaVr/WelcomeAboard/blob/main/docs/PLAN.md">PLAN</a> (архитектура, решения, пограничные случаи) · <a href="https://github.com/AlionaVr/WelcomeAboard/blob/main/docs/runbook.md">runbook</a></p>
 </footer>
 
 </div>
