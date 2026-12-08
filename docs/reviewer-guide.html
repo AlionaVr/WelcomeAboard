@@ -387,10 +387,10 @@ footer a { color: var(--muted); }
         <td data-label="Пароль" class="pw"><code>{{PW_EMPLOYEE_B}}</code></td>
       </tr>
       <tr>
-        <td data-label="Где"><a href="https://flows.vinahrad.space/projects/s95l9t56d04uhb2GQihMP/automations">Activepieces</a></td>
+        <td data-label="Где"><a href="https://flows.vinahrad.space/sign-in?from=/projects/s95l9t56d04uhb2GQihMP/automations">Activepieces</a></td>
         <td data-label="Логин"><code>activepieces-reviewer@welcome-aboard.example</code></td>
         <td data-label="Пароль" class="pw"><code>{{PW_AP_REVIEWER}}</code></td>
-        <td data-label="Для чего">Только чтение. Ссылка сначала попросит войти, затем откроет проект с потоками.</td>
+        <td data-label="Для чего">Только чтение. Ссылка ведёт на вход; после входа откроются потоки.</td>
       </tr>
       <tr>
         <td data-label="Где"><a href="https://t.me/welcome_aboardbot">Telegram-бот</a></td>
@@ -438,7 +438,7 @@ footer a { color: var(--muted); }
       <li>
         <h3>Откройте всё</h3>
         <div class="step-grid">
-          <div class="do"><p>Откройте <a href="https://erp.vinahrad.space">ERPNext</a>, <a href="https://flows.vinahrad.space/projects/s95l9t56d04uhb2GQihMP/automations">Activepieces</a>, <a href="https://t.me/welcome_aboardbot">бота</a> и <a href="https://erp.vinahrad.space/app/task/view/report/Welcome%20Aboard%20tasks%20in%20plan%20order">трекер</a>.</p></div>
+          <div class="do"><p>Откройте <a href="https://erp.vinahrad.space">ERPNext</a>, <a href="https://flows.vinahrad.space/sign-in?from=/projects/s95l9t56d04uhb2GQihMP/automations">Activepieces</a>, <a href="https://t.me/welcome_aboardbot">бота</a> и <a href="https://erp.vinahrad.space/app/task/view/report/Welcome%20Aboard%20tasks%20in%20plan%20order">трекер</a>.</p></div>
           <div class="see"><strong>Вы увидите,</strong> что все четыре открываются по HTTPS без предупреждений браузера. ERPNext, Activepieces и трекер сначала просят войти.</div>
         </div>
       </li>
@@ -500,7 +500,7 @@ footer a { color: var(--muted); }
       <li>
         <h3>Activepieces</h3>
         <div class="step-grid">
-          <div class="do"><p>Откройте <a href="https://flows.vinahrad.space/projects/s95l9t56d04uhb2GQihMP/automations">проект с потоками</a> и войдите под аккаунтом только для чтения: после входа откроются потоки. Затем откройте <a href="https://flows.vinahrad.space/projects/s95l9t56d04uhb2GQihMP/runs">Runs</a>, чтобы увидеть запуски.</p></div>
+          <div class="do"><p>Откройте <a href="https://flows.vinahrad.space/sign-in?from=/projects/s95l9t56d04uhb2GQihMP/automations">проект с потоками</a> и войдите под аккаунтом только для чтения: после входа откроются потоки. Затем откройте <a href="https://flows.vinahrad.space/projects/s95l9t56d04uhb2GQihMP/runs">Runs</a>, чтобы увидеть запуски.</p></div>
           <div class="see"><strong>Вы увидите</strong> два потока: <b><span class="nw">WA-1</span></b> (ERPNext → Telegram) отправляет и редактирует сообщения; <b><span class="nw">WA-2</span></b> (Telegram → ERPNext) принимает нажатия, <code>/start</code> и ответы, вызывает ERPNext и отвечает. В <b>Runs</b> каждое ваше нажатие — один запуск <span class="nw">WA-2</span>. «Already decided» и другие отказы завершаются зелёным: это ответы, а не сбои.</div>
         </div>
       </li>

@@ -13,7 +13,7 @@ An employee files a request in ERPNext. The approver gets it in Telegram and pre
 | What | Link | Login |
 |---|---|---|
 | ERPNext: requests, dashboard, tracker | https://erp.vinahrad.space | set A: `manager-a`, `employee-a`; set B: `manager-b`, `employee-b` |
-| Activepieces: flows and run history | [flows.vinahrad.space, the flows' project](https://flows.vinahrad.space/projects/s95l9t56d04uhb2GQihMP/automations): asks you to sign in, then opens the flows | `activepieces-reviewer@welcome-aboard.example` (read only) |
+| Activepieces: flows and run history | [flows.vinahrad.space](https://flows.vinahrad.space/sign-in?from=/projects/s95l9t56d04uhb2GQihMP/automations): the link goes to sign-in; after it, the flows open | `activepieces-reviewer@welcome-aboard.example` (read only) |
 | Telegram bot | https://t.me/welcome_aboardbot | your own Telegram account |
 | Tracker | [Welcome Aboard tasks in plan order](https://erp.vinahrad.space/app/task/view/report/Welcome%20Aboard%20tasks%20in%20plan%20order) | `manager-a` (read only) |
 
