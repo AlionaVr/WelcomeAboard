@@ -6,16 +6,16 @@ An access request filed in ERPNext is approved with one button in Telegram, and 
 - **Activepieces** is transport only: it carries messages between ERPNext and Telegram and keeps no state.
 - **Telegram** is the approver's interface: Approve and Reject buttons.
 
-<!-- TODO(T32): replace the placeholders once the host is live (T06), and check every link from a fresh browser. -->
+<!-- TODO(T33): open every link from a fresh browser before the submission. -->
 
 ## For reviewers
 
 | What | Link | Login |
 |---|---|---|
-| ERPNext (requests, dashboard, tracker) | `https://erp.<domain>` | `manager-a`, `employee-a` (set A) or `manager-b`, `employee-b` (set B) |
-| Activepieces (flows and run history) | `https://flows.<domain>` | admin login |
-| Telegram bot | `https://t.me/<bot>` | your own Telegram account |
-| Tracker | `https://erp.<domain>/app/task/view/report/Welcome%20Aboard%20tasks%20in%20plan%20order` | `manager-a` (read only) |
+| ERPNext (requests, dashboard, tracker) | https://erp.vinahrad.space | `manager-a`, `employee-a` (set A) or `manager-b`, `employee-b` (set B) |
+| Activepieces (flows and run history) | https://flows.vinahrad.space | admin login |
+| Telegram bot | https://t.me/welcome_aboardbot | your own Telegram account |
+| Tracker | https://erp.vinahrad.space/app/task/view/report/Welcome%20Aboard%20tasks%20in%20plan%20order | `manager-a` (read only) |
 
 Passwords are in the submission message only, never in this public repository.
 

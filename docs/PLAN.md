@@ -572,7 +572,7 @@ Edge-case tasks (P5) therefore mostly demonstrate a case on the live system and 
 | E19 | **Approver changes** (left, on leave, wrong person) | Admin uses Reassign; approver user disabled | `start_round` with the new approver: new round, the ToDo moves to the new approver, the old message shows "Reassigned to …", a new message goes out; `validate_transition` refuses disabled users |
 | E20 | **Forged request to Activepieces webhooks** | Missing or wrong secret header | WA-1: HTTP 500 and a failed run, nothing sent. WA-2: 200 to the caller and no run (3.2, 3.3). Secrets are long random values, rotatable |
 | E21 | **Forged callback data** from a modified client | Data does not match an existing request/round/action, or presser not authorized | Validation in ERPNext; callback data carries no authority. The request is taken from the pressed message's outbox row, so data naming another request gets `not_allowed`. A presser who is not the approver gets `not_allowed` before the request's state is read into the answer |
-| E22 | **Integration API key revoked or wrong** | 401/403 from ERPNext | Treated like E7 for the user; the admin chat gets an alert with the 401/403 status (3.3); admin fixes the connection |
+| E22 | **Integration API key revoked or wrong** | 401/403 from ERPNext | Treated like E7 for the user; the admin chat gets an alert with the 401/403 status (3.3); admin fixes the connection. Shown on the host with the integration user disabled: 401 (2026-12-08) |
 | E23 | **Notification sent before the transaction committed** (or rolled back after) | — (prevention) | Outbox job enqueued with `enqueue_after_commit`, so AP never sees an uncommitted request |
 | E24 | **Unsafe characters in user text** (`<`, `&` in justification) break Telegram HTML parsing | 400 "can't parse entities" | Escape all user text; truncate to the 4096-char limit |
 | E25 | **Link token leaked or reused** | Token missing from the cache | One-time token in `frappe.cache` with a 15-minute TTL, deleted on use; the bot names the linked ERPNext user; re-linking replaces the previous Telegram account |
@@ -714,10 +714,13 @@ Outline (scripts go to `deploy/`, idempotent where practical):
 | Telegram bot token | Activepieces connection (encrypted with `AP_ENCRYPTION_KEY`), and in plain text in the Custom API Call steps of the stored flow versions (T09 review); host `.env` (`TELEGRAM_BOT_TOKEN`, read by `set-telegram-webhook.sh` for `setWebhook`) | ERPNext, git |
 | Telegram webhook `secret_token` | WA-2 flow (Header Auth against the variable), and in plain text in every WA-2 run's trigger output and in its sample data (T38 review); host `.env` (`TELEGRAM_WEBHOOK_SECRET`, sent with `setWebhook`) | git |
 | ERPNext → AP shared secret | Welcome Aboard Settings (Password field) and WA-1 | git |
-| ERPNext integration API key/secret (user `activepieces@welcome-aboard.example`, role WA Integration only) | Activepieces variable `ERPNEXT_API_TOKEN` as `<key>:<secret>` (AP1); host `.env` `ERPNEXT_API_TOKEN`, so the export cleaner can catch it (AP3). On the host the user's Restrict IP is the `welcome-aboard` subnet (planned, T28) | git |
+| ERPNext integration API key/secret (user `activepieces@welcome-aboard.example`, role WA Integration only) | Activepieces variable `ERPNEXT_API_TOKEN` as `<key>:<secret>` (AP1); host `.env` `ERPNEXT_API_TOKEN`, so the export cleaner can catch it (AP3). On the host the user's Restrict IP is `172.18.`, the `welcome-aboard` subnet, pinned when `deploy/lib.sh` creates the network, so a recreated network cannot silently break every press (T28; Frappe v15 matches it as a prefix of the first X-Forwarded-For address, and a forged header from outside still gets 401) | git |
 | `AP_ENCRYPTION_KEY`, `AP_JWT_SECRET`, Postgres password | Activepieces compose `.env` on the host, mode 600 | git |
 | MariaDB root, site admin password, Frappe `encryption_key` | ERPNext compose `.env` and `site_config.json` in the sites volume | git |
 | Reviewer account passwords | Submission message only | git, tracker |
+| Site `db_password` (MariaDB user of the site) | `site_config.json`, and in plain text in Frappe's `database.log` (`CREATE USER … IDENTIFIED BY`, at new-site and restore; same volume and readers as `site_config.json`, not served, so left as is; T28) | git |
+| Host backup sets (7.5) | `~/wa-backups` on the host, 700/600: `site_config.json` with `encryption_key` and `db_password`, the bot token inside the Activepieces dump | git, any served folder |
+| Tracker API token (owner's user, System Manager) | WSL `.env` `TRACKER_API_TOKEN` only | git, the host |
 
 The repo carries `.env.example` with names and comments only. A copy of the critical keys (Frappe `encryption_key`, `AP_ENCRYPTION_KEY`) is kept outside the VM (password manager): without them, backups cannot decrypt stored passwords and connections.
 
@@ -739,8 +742,8 @@ Rotation after the review (T28, T33): reviewers get the Activepieces admin login
 The single list of what keeps the system up; other sections refer here.
 
 - Autostart: Docker service enabled, `restart: unless-stopped` on every container; one real reboot test in T33 (E29).
-- Exposure: only 22, 80 and 443 answer from outside, because only Caddy publishes ports (7.2); checked with an external port scan in T28.
-- External uptime check of both URLs (Q13, E29), set up early (T30) so it also watches the host during development.
+- Exposure: only 22, 80 and 443 answer from outside, because only Caddy publishes ports (7.2); checked in T28 from inside the host (`ss`, listening sockets) and from outside for our ports; no external scan, because the server is the admin's and a scan could get the owner's address blocked (owner, 2026-12-08).
+- External uptime check of both URLs (Q13, E29), set up early (T30) so it also watches the host during development: UptimeRobot (free, 5 min, e-mail) on `https://erp.<domain>/api/method/ping` and `https://flows.<domain>/api/v1/health`. The ERPNext monitor must use GET: UptimeRobot's default HEAD gets 403, because a Frappe v15 whitelisted method allows only GET, POST, PUT and DELETE by default (`frappe.whitelist`, `handler.is_valid_http_method`).
 - Certificates: Caddy renews automatically; the runbook checks the expiry date and Telegram `getWebhookInfo.last_error_message` (E30, E10).
 - Disk and memory: swap, Activepieces execution-data retention, backup rotation.
 - Freeze: no upgrades or risky changes in the last days before review; a provider snapshot before review if available.
@@ -841,7 +844,7 @@ Tracker conventions:
 | T25 | Cancel, amend, decided in desk, reassign | Admin Reassign action (calls `start_round`; `sync_todo` moves the ToDo); E4 and E16–E19 shown | The Telegram message reflects each case; after Reassign only the new approver has the ToDo and access (no DocShare left); Cancel from Pending and from Expired removes the buttons, closes the ToDo and drops unsent rows | T21 | M |
 | T26 | Deadline expiry and reminders | Expiry job and 24 h reminder, configurable timeout | A short demo timeout expires a request and its message shows "Expired" (E14) | T21 | M |
 | T27 | System failures | E7, E10–E13, E22 shown | Each failure simulated on live (stop ERPNext, stop AP, block the bot, revoke the API key) with the documented outcome, including the admin alert | T21 | M |
-| T28 | Security pass | Secrets inventory applied, integration user least privilege; E20 (forged webhook calls) and E30 (certificate expiry and renewal) shown | An external port scan (`nmap` from WSL) finds only 22, 80 and 443; runbook checklist all green; no secret in git history | T21 | S |
+| T28 | Security pass | Secrets inventory applied, integration user least privilege; E20 (forged webhook calls) and E30 (certificate expiry and renewal) shown | The host's listening TCP sockets on public addresses are only 22, 80 and 443, apart from the admin's own UDP services (`ss` on the host; no external scan of the admin's server, owner 2026-12-08), and our loopback ports do not answer from outside; runbook checklist all green; no secret in git history | T21 | S |
 | T35 | Resubmit from Expired (Q8b) | Resubmit transition through `start_round`; Cancel from Expired | An expired demo request is resubmitted: a new message arrives, the old one stays "Expired" (E4); Resubmit after `needed_by` is refused and Cancel + Amend works; E36 | T26 | S |
 | **P6** | **Visibility** | | | | |
 | T29 | Manager dashboard | Workspace, number cards, charts (core rows of section 5) | The manager account sees all core metrics with demo data | T15 | M |

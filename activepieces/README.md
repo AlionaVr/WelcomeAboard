@@ -51,7 +51,7 @@ Telegram sends updates with the header `X-Telegram-Bot-Api-Secret-Token`. The tr
 **Unavailable branch** (T20, PLAN 3.3), the same for both ERPNext calls:
 
 1. Tell the person: the press gets a pop-up ("…so your choice may not be saved. Check this message in a minute…"), a `/start` gets "…Press Connect Telegram in Welcome Aboard again in a minute."
-2. **Alert admin** sends "Welcome Aboard: ERPNext did not answer … (HTTP <status>)" to the chat in the variable `ADMIN_CHAT_ID`. The status comes from the HTTP step: `0` means no answer at all (unknown host, refused, timeout), `403` a revoked key.
+2. **Alert admin** sends "Welcome Aboard: ERPNext did not answer … (HTTP <status>)" to the chat in the variable `ADMIN_CHAT_ID`. The status comes from the HTTP step: `0` means no answer at all (unknown host, refused, timeout), `401` or `403` a key ERPNext no longer accepts (a disabled integration user gave 401 on the host, E22).
 3. Flow Helper **Fail Flow** ends the run as failed, so it stands out in the run history. The Community Edition sends no failure alerts of its own.
 
 Steps 1 and 2 have Add Error Handler on, so a failed answer or alert still reaches Fail Flow.
