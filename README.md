@@ -20,7 +20,7 @@ An employee files a request in ERPNext. The approver gets it in Telegram and pre
 - **ERPNext login:** type the login, such as `manager-a`, into the first field (it shows `jane@example.com`).
 - **Who is who:** your Telegram plays the approver `manager-a`; in ERPNext you file requests as `employee-a`. So pressing Approve is the manager deciding on the employee's request, not you approving your own.
 - **Set B** is for a second reviewer at the same time. It needs a second Telegram account: one Telegram account connects to one user.
-- **The same in one page:** [docs/reviewer-guide.html](docs/reviewer-guide.html). The copy attached to the submission message has the passwords.
+- **The same in one page, in Russian:** [docs/reviewer-guide.html](docs/reviewer-guide.html). The copy attached to the submission message has the passwords.
 
 ## How it works
 
