@@ -15,7 +15,7 @@ If you skip this step and file a request first, nothing is lost: the request sho
 
 ## 1. Access
 
-Open ERPNext, Activepieces, the bot and the tracker from the README links. All four open over HTTPS without browser warnings; ERPNext and the tracker ask you to log in first.
+Open ERPNext, Activepieces, the bot and the tracker from the README links. All four open over HTTPS without browser warnings; ERPNext, Activepieces and the tracker ask you to log in first.
 
 ## 2. Approve from Telegram
 
@@ -72,7 +72,7 @@ Clicking a card opens its list with the card's filters: the request list, or for
 
 ## 8. Activepieces
 
-Log in with the read-only reviewer account. You land in its own empty project; open the flows' project from the README link. Edit buttons stay visible, but the server refuses every change. The two flows:
+Open the flows' project from the README link and log in with the read-only reviewer account; after login it opens the flows. Edit buttons stay visible, but the server refuses every change. The two flows:
 
 - **WA-1** (ERPNext → Telegram) sends and edits messages and returns Telegram's answer to ERPNext.
 - **WA-2** (Telegram → ERPNext) receives button presses and `/start`, calls ERPNext and answers the press.
