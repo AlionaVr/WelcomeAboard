@@ -1,6 +1,6 @@
 # Runbook
 
-How to run Welcome Aboard on one machine (WSL with Docker), check it and operate it. Until a host exists, this is the only environment (Decision log: Local). The host has its own sections: the proxy ("Host: proxy"), then the move, ERPNext ("Host: ERPNext") before Activepieces ("Host: Activepieces"). Cron backups are not here yet.
+How to run Welcome Aboard on one machine (WSL with Docker), check it and operate it. Until a host exists, this is the only environment (Decision log: Local). The host has its own sections: the proxy ("Host: proxy"), then the move, ERPNext ("Host: ERPNext") before Activepieces ("Host: Activepieces"), and the nightly backups ("Host: backups").
 
 ## What runs
 
@@ -145,6 +145,27 @@ Checks on the host:
 | HTTPS end to end | `curl -s -D - -o /dev/null https://erp.<domain>/login`, from WSL | `Strict-Transport-Security`, and `Secure` on every `Set-Cookie` |
 | Client address | log in at `https://erp.<domain>`, open `https://erp.<domain>/app/activity-log` and the newest entry of your login | its **IP Address** is your own public address, not a `172.x` one |
 | Whole path | submit a request as an employee in ERPNext, press Approve in Telegram as its approver | state Approved; the message loses its buttons |
+
+## Host: backups
+
+`deploy/backup.sh` (PLAN 7.5) runs every night from the owner's crontab: `bench --site all backup --with-files` for ERPNext and `pg_dump -Fc` of the Activepieces database. Each run makes one dated set per app in `~/wa-backups`, `erpnext/<UTC time>/` and `activepieces/<UTC time>.dump`, and keeps the 7 newest complete sets of each app. It counts sets rather than days, so nights that failed never push a good set out. On 2026-12-08 a set was 1.2 MB for ERPNext and 274 MB for Activepieces.
+
+- **Secrets.** The sets hold the site config with `encryption_key` and the database password, and the bot token inside the Activepieces database. Folders are 700, files 600, under the home folder, which no web server on the host serves.
+- **Same disk.** The sets protect against our own mistakes, such as a bad migrate, not against losing the host (Q10).
+- **How a run works.**
+  - ERPNext writes into `/tmp/wa-backup-run` inside `backend`, never into the sites volume. The set is copied out and its database file checked with `gzip -t`; the dump is read back with `pg_restore --list`.
+  - A set is written under a `.partial` name and renamed once complete. `flock` refuses a second run, and the next run removes a leftover `.partial`.
+  - One app failing does not stop the other; the run then exits 1 and prunes nothing for the failed app.
+- **Cron needs no Docker variables.** The Docker CLI takes the rootless context from `~/.docker/config.json`, and the user's Docker keeps running without a login (linger). Both were checked on 2026-12-08 with `env -i HOME=$HOME PATH=/usr/bin:/bin`.
+
+1. **First run by hand**, which also creates `~/wa-backups`: `deploy/backup.sh` (about 30 s, one line per app).
+2. **Crontab.** `crontab -e`, add the line below, then `crontab -l` shows it. 03:30 is host time.
+   ```
+   30 3 * * * $HOME/WelcomeAboard/deploy/backup.sh >> $HOME/wa-backups/backup.log 2>&1
+   ```
+3. **Check the morning after.** `tail -n 5 ~/wa-backups/backup.log` shows one line per app for the night and no `FAILED`; `ls ~/wa-backups/erpnext ~/wa-backups/activepieces` shows the new sets. The log is not rotated; it grows by a few lines a night.
+
+Restore is not rehearsed from these sets (Q10). ERPNext: steps 5 to 7 of "Host: ERPNext" with the set's four files. Activepieces (not tested): `deploy/dc.sh activepieces stop app worker`, then ``deploy/dc.sh activepieces exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' < <set>.dump``, then `deploy/dc.sh activepieces start app worker`.
 
 ## Tracker (ERPNext Projects)
 
