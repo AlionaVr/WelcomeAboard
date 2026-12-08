@@ -21,7 +21,7 @@ Open ERPNext, Activepieces, the bot and the tracker from the README links. All f
 
 ## 2. Approve from Telegram
 
-1. As `employee-a`: **Access Request → New**. Pick the employee, a request type, one or more services with an access level, a "Needed by" date and a reason. Save, then **Submit**.
+1. Log in as `employee-a`: you land on **My Access Requests**. Press **New Access Request**. The employee is already filled in; pick a request type, one or more services with an access level, a "Needed by" date and a reason. Save, then **Submit**.
 2. In ERPNext the request shows **Pending Approval**, the approver is Manager A, and the Telegram status says the message was sent.
 3. Within a few seconds your Telegram gets the request with **Approve**, **Reject** and **Open in ERPNext**.
 4. Press **Approve**.
@@ -40,7 +40,7 @@ Reply to that message with a short reason (Telegram: swipe the message or right-
 
 ## 4. Permissions (as `employee-a`)
 
-- The Access Request list shows only the requests `employee-a` filed.
+- **My Access Requests** (the Access Request list) shows only the requests `employee-a` filed.
 - `employee-a` has no Approve or Reject on any request, including their own.
 - Opening another user's request by its URL is refused.
 
