@@ -6,7 +6,7 @@ The files in `flows/` are UI exports, with secrets replaced by `<KEY>` placehold
 | Flow | File | Trigger | Does |
 |---|---|---|---|
 | WA-1 ERPNext to Telegram | `flows/wa-1-erpnext-to-telegram.json` | Catch Webhook, called on `/sync` | Sends or edits one Telegram message and returns Telegram's answer as is |
-| WA-2 Telegram inbound | `flows/wa-2-telegram-inbound.json` | Catch Webhook, set as the bot's webhook | Passes button presses and `/start` links to ERPNext and answers them; alerts the admin when ERPNext does not answer; replies to other messages |
+| WA-2 Telegram inbound | `flows/wa-2-telegram-inbound.json` | Catch Webhook, set as the bot's webhook | Passes button presses, `/start` links and reject-reason replies to ERPNext and answers them; alerts the admin when ERPNext does not answer; replies to other messages |
 
 ## WA-1 contract
 
@@ -45,12 +45,16 @@ Telegram sends updates with the header `X-Telegram-Bot-Api-Secret-Token`. The tr
   - **Link in ERPNext** (HTTP piece) posts to `http://erpnext:8080/api/method/welcome_aboard.api.link_telegram` with the same header, timeout and On Failure as above. Body: `token` (the text after the first space, empty if none), `telegram_user_id`, `chat_id`, `chat_type` and `username` of the message.
   - Router **ERPNext link answer**: `body.message.code` exactly `linked`, `token_invalid`, `already_linked_elsewhere` or `not_private` → send ERPNext's `reply` to the chat as plain text (Format: None, so names cannot break the markup). Anything else → the unavailable branch below.
   - ERPNext does every check, including private chat and the one-time token; WA-2 only passes the message on.
+- A reply to a message, with text that does not start with `/` (T34), checked after `/start` so a `/start <token>` sent as a reply still links:
+  - **Reason in ERPNext** (HTTP piece) posts to `http://erpnext:8080/api/method/welcome_aboard.api.add_decision_reason` with the same header, timeout and On Failure. Body: `chat_id`, `message_id` of the replied message, `telegram_user_id` and `text`.
+  - Router **ERPNext reason answer**: `body.message.code` exactly `saved`, `not_allowed` or `not_linked`, each its own Or group → **Reply with ERPNext reason** sends ERPNext's `reply` as plain text. Anything else → the unavailable branch below.
+  - ERPNext decides who may add the reason (only the person who rejected, from their linked chat).
 - `callback_query` with any other data (T20): answer it without text, so Telegram stops the spinner.
 - Anything else, `/start` alone included: a help text.
 
-**Unavailable branch** (T20, PLAN 3.3), the same for both ERPNext calls:
+**Unavailable branch** (T20, PLAN 3.3), the same for all three ERPNext calls:
 
-1. Tell the person: the press gets a pop-up ("…so your choice may not be saved. Check this message in a minute…"), a `/start` gets "…Press Connect Telegram in Welcome Aboard again in a minute."
+1. Tell the person: the press gets a pop-up ("…so your choice may not be saved. Check this message in a minute…"), a `/start` gets "…Press Connect Telegram in Welcome Aboard again in a minute.", a reason reply gets "…so the reason may not be saved. Send it again in a minute."
 2. **Alert admin** sends "Welcome Aboard: ERPNext did not answer … (HTTP <status>)" to the chat in the variable `ADMIN_CHAT_ID`. The status comes from the HTTP step: `0` means no answer at all (unknown host, refused, timeout), `401` or `403` a key ERPNext no longer accepts (a disabled integration user gave 401 on the host, E22).
 3. Flow Helper **Fail Flow** ends the run as failed, so it stands out in the run history. The Community Edition sends no failure alerts of its own.
 
@@ -63,7 +67,7 @@ Steps 1 and 2 have Add Error Handler on, so a failed answer or alert still reach
 1. **Connection:** Connections → **New Connection** → Telegram Bot, Connection Name `welcome-aboard-bot`, Bot Token `TELEGRAM_BOT_TOKEN` → **Save**.
 2. **ERPNext user:** `activepieces@welcome-aboard.example`, role WA Integration only, no welcome email. On its form: Settings → API Access → **Generate Keys** → **Copy token to clipboard** (the secret is shown once). The `<api_key>:<api_secret>` token goes into `.env` as `ERPNEXT_API_TOKEN`.
 3. **Variables:** Variables → New variable → **Create**, for `WA1_WEBHOOK_SECRET`, `TELEGRAM_WEBHOOK_SECRET`, `ERPNEXT_API_TOKEN` and `ADMIN_CHAT_ID`, with the same values as in `.env`. To change a value later: ⋯ → Edit → **Rotate value** → **Save new value**. Closing the dialog keeps the old value.
-4. **Import:** Automations → **Import** → **Import Flow** (in an empty project: Build a Flow → **Import**), Flow: one file → **Import**; the flow opens in the editor. Do it for both files; the browser takes them from your local checkout, so check out the commit you deploy. Then pick `welcome-aboard-bot` in the Connection field of every Telegram step: the export names the connection by the old instance's internal id, so on a new instance the field shows "Connection not found". WA-1 has 2 such steps (both Custom API Call), WA-2 has 8 (Answer with ERPNext toast, Answer unavailable, Alert admin, Reply with ERPNext text, Reply unavailable, Alert admin (link), Answer other button, Send Text Message). Variables need nothing: steps find them by name. Then **Publish** each flow.
+4. **Import:** Automations → **Import** → **Import Flow** (in an empty project: Build a Flow → **Import**), Flow: one file → **Import**; the flow opens in the editor. Do it for both files; the browser takes them from your local checkout, so check out the commit you deploy. Then pick `welcome-aboard-bot` in the Connection field of every Telegram step: the export names the connection by the old instance's internal id, so on a new instance the field shows "Connection not found". WA-1 has 2 such steps (both Custom API Call), WA-2 has 11 (Answer with ERPNext toast, Answer unavailable, Alert admin, Reply with ERPNext text, Reply unavailable, Alert admin (link), Reply with ERPNext reason, Reply unavailable (reason), Alert admin (reason), Answer other button, Send Text Message). Variables need nothing: steps find them by name. Then **Publish** each flow.
 5. **Ids:** put each flow's id (the last part of its webhook URL) into `.env` as `WA1_FLOW_ID` and `TELEGRAM_WEBHOOK_FLOW_ID`. In ERPNext, Welcome Aboard Settings: **Outbound Webhook URL** `http://activepieces/api/v1/webhooks/<WA1_FLOW_ID>/sync`, **Shared Secret** `WA1_WEBHOOK_SECRET`, Save. Then run `deploy/activepieces/set-telegram-webhook.sh`.
 
 Import tested on the local instance (2026-12-06): copies of both files came out as valid drafts equal to the exports, found all four variables and ran through `/draft/sync` (WA-1 reached Telegram, WA-2 got ERPNext's answer). The old connection exists locally, so the "Connection not found" re-pick comes from the 0.94 UI source and is first done on the host.

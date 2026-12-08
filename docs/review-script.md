@@ -34,9 +34,9 @@ You should see:
 
 ## 3. Reject from Telegram
 
-Repeat step 2 with a new request and press **Reject**. The toast says "Rejected ❌", the message ends with "❌ Rejected by you · <time>", and ERPNext shows **Rejected**.
+Repeat step 2 with a new request and press **Reject**. The toast says "Rejected ❌", the message ends with "❌ Rejected by you · <time>. Reply to this message to add a reason (optional).", and ERPNext shows **Rejected**.
 
-<!-- TODO(T34): if the optional reject reason ships, add: reply to the message with a reason and see it on the request. -->
+Reply to that message with a short reason (Telegram: swipe the message or right-click → Reply). The bot answers "Reason saved for ACR-…", and the request in ERPNext shows it in **Decision Comment**, changed by Manager A in the history. A reply to an approved request's message gets "Only the person who rejected a request can add a reason, by replying to its message." and changes nothing.
 
 ## 4. Permissions (as `employee-a`)
 
